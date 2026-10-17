@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Calendar, Clock, Wrench, ChevronRight } from 'lucide-react';
+import { MapPin, Calendar, Clock, Wrench, ChevronRight, Camera, Check } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import PriorityBadge from '../common/PriorityBadge';
 import GatePassBadge from '../common/GatePassBadge';
@@ -11,6 +11,9 @@ export default function JobCard({ job }) {
   const handleCardClick = () => {
     navigate(`/jobs/${job.id}`);
   };
+
+  const hasBefore = (job.beforePhotos && job.beforePhotos.length > 0) || (job.attachments && job.attachments.length > 0);
+  const hasAfter = (job.afterPhotos && job.afterPhotos.length > 0) || (job.completion?.afterPhotos && job.completion.afterPhotos.length > 0);
 
   return (
     <div 
@@ -50,6 +53,31 @@ export default function JobCard({ job }) {
             {job.property.name} ({job.property.tower ? `${job.property.tower}, ` : ''}{job.property.unit})
           </span>
         </div>
+      </div>
+
+      {/* Before / After Photo Status Indicator */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '5px 8px',
+        background: hasAfter ? '#F0FDF4' : hasBefore ? '#FEF2F2' : 'var(--color-bg-alt)',
+        border: `1px solid ${hasAfter ? '#BBF7D0' : hasBefore ? '#FECACA' : 'var(--color-border-subtle)'}`,
+        borderRadius: 'var(--radius-xs)',
+        fontSize: '0.72rem'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <Camera size={13} style={{ color: hasAfter ? 'var(--color-success)' : hasBefore ? 'var(--color-error)' : 'var(--color-text-muted)' }} />
+          <span style={{ fontWeight: 600, color: hasAfter ? 'var(--color-success-text)' : hasBefore ? 'var(--color-error-text)' : 'var(--color-text-secondary)' }}>
+            {hasAfter ? 'Before & After Photos Available' : hasBefore ? 'Complaint Issue Photo Attached' : 'Photos: Pending'}
+          </span>
+        </div>
+        {hasAfter && (
+          <span style={{ color: 'var(--color-success)', fontWeight: 700, fontSize: '0.68rem', display: 'flex', alignItems: 'center', gap: '2px' }}>
+            <Check size={11} />
+            <span>Resolved Proof</span>
+          </span>
+        )}
       </div>
 
       <div className="job-card-footer">
