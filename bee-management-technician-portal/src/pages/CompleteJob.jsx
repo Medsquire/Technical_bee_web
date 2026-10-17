@@ -1,0 +1,357 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { 
+  CheckSquare, 
+  ArrowLeft, 
+  Plus, 
+  Trash2, 
+  AlertCircle, 
+  ShieldCheck, 
+  Camera, 
+  Info 
+} from 'lucide-react';
+import { jobService } from '../services/jobService';
+import PhotoUploader from '../components/forms/PhotoUploader';
+import ConfirmationDialog from '../components/common/ConfirmationDialog';
+import LoadingState from '../components/common/LoadingState';
+
+export default function CompleteJob() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isRework = searchParams.get('rework') === 'true';
+
+  const [job, setJob] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  // Form Fields
+  const [description, setDescription] = useState('');
+  const [confirmedCause, setConfirmedCause] = useState('');
+  const [repairPerformed, setRepairPerformed] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [resubmissionNotes, setResubmissionNotes] = useState('');
+  const [partsUsed, setPartsUsed] = useState([{ name: '', quantity: 1 }]);
+  const [afterPhotos, setAfterPhotos] = useState([]);
+
+  useEffect(() => {
+    async function loadJob() {
+      try {
+        setLoading(true);
+        const data = await jobService.getJobById(id);
+        setJob(data);
+
+        if (data.completion) {
+          setDescription(data.completion.description || '');
+          setConfirmedCause(data.completion.cause || '');
+          setRepairPerformed(data.completion.repairPerformed || '');
+          setRemarks(data.completion.remarks || '');
+          if (data.completion.partsUsed && data.completion.partsUsed.length > 0) {
+            setPartsUsed(data.completion.partsUsed);
+          }
+          if (data.completion.afterPhotos) {
+            setAfterPhotos(data.completion.afterPhotos);
+          }
+        }
+      } catch (err) {
+        setError(err.message || 'Failed to load job');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadJob();
+  }, [id]);
+
+  const handleAddPart = () => {
+    setPartsUsed([...partsUsed, { name: '', quantity: 1 }]);
+  };
+
+  const handleRemovePart = (index) => {
+    setPartsUsed(partsUsed.filter((_, idx) => idx !== index));
+  };
+
+  const handlePartChange = (index, field, value) => {
+    const updated = [...partsUsed];
+    updated[index][field] = field === 'quantity' ? parseInt(value) || 1 : value;
+    setPartsUsed(updated);
+  };
+
+  const handleValidateAndPrompt = (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!description.trim()) {
+      setError('Please provide a complete description of the work performed.');
+      return;
+    }
+
+    if (!confirmedCause.trim()) {
+      setError('Please record the confirmed technical cause.');
+      return;
+    }
+
+    if (!repairPerformed.trim()) {
+      setError('Please detail the specific repair or replacement steps executed.');
+      return;
+    }
+
+    if (afterPhotos.length === 0) {
+      setError('Mandatory evidence requirement: Please upload at least one after-work photo showing completed repair.');
+      return;
+    }
+
+    // Open confirmation dialog
+    setShowConfirm(true);
+  };
+
+  const handleConfirmSubmit = async () => {
+    setShowConfirm(false);
+    setSubmitting(true);
+    setError('');
+
+    const cleanParts = partsUsed.filter(p => p.name.trim() !== '');
+
+    try {
+      if (isRework) {
+        await jobService.resubmitCompletion(id, {
+          description,
+          cause: confirmedCause,
+          repairPerformed,
+          partsUsed: cleanParts,
+          remarks,
+          resubmissionNotes,
+          afterPhotos
+        });
+      } else {
+        await jobService.completeJob(id, {
+          description,
+          cause: confirmedCause,
+          repairPerformed,
+          partsUsed: cleanParts,
+          remarks,
+          afterPhotos
+        });
+      }
+
+      navigate(`/jobs/${id}/verification?submitted=true`);
+    } catch (err) {
+      setError(err.message || 'Failed to submit completion report.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) return <LoadingState message="Loading completion form..." />;
+  if (!job) return <div>Job not found</div>;
+
+  return (
+    <div style={{ maxWidth: '850px', margin: '0 auto' }}>
+      <div className="page-header">
+        <div className="page-title-group">
+          <h1>{isRework ? 'Address Corrections & Resubmit' : 'Complete Job & Submit for Verification'}</h1>
+          <p>
+            Document completed repair details, parts used, and after-work photographic evidence for {job.id}.
+          </p>
+        </div>
+        <button 
+          type="button" 
+          className="btn-outline btn-sm" 
+          onClick={() => navigate(`/jobs/${id}`)}
+        >
+          <ArrowLeft size={14} />
+          <span>Return to Job Details</span>
+        </button>
+      </div>
+
+      {isRework && job.verification?.requiredCorrections && (
+        <div style={{
+          background: 'var(--color-error-bg)',
+          border: '1px solid var(--color-error-border)',
+          borderRadius: 'var(--radius-sm)',
+          padding: '12px 14px',
+          marginBottom: 'var(--space-4)',
+          color: 'var(--color-error-text)',
+          fontSize: 'var(--font-size-xs)'
+        }}>
+          <strong>Requested Corrections from Inspector:</strong>
+          <p style={{ margin: '4px 0 0', lineHeight: 1.4 }}>
+            {job.verification.requiredCorrections}
+          </p>
+        </div>
+      )}
+
+      <div className="card">
+        {error && (
+          <div style={{
+            background: 'var(--color-error-bg)',
+            border: '1px solid var(--color-error-border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '10px 12px',
+            marginBottom: 'var(--space-4)',
+            color: 'var(--color-error-text)',
+            fontSize: 'var(--font-size-xs)',
+            display: 'flex',
+            gap: '8px',
+            alignItems: 'center'
+          }}>
+            <AlertCircle size={16} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleValidateAndPrompt}>
+          {isRework && (
+            <div className="form-group">
+              <label htmlFor="resub-notes">Notes on Corrections Addressed *</label>
+              <textarea
+                id="resub-notes"
+                rows={2}
+                placeholder="Explain how the requested corrections were resolved..."
+                value={resubmissionNotes}
+                onChange={(e) => setResubmissionNotes(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          <div className="form-group">
+            <label htmlFor="cause">Final Confirmed Technical Cause *</label>
+            <input
+              id="cause"
+              type="text"
+              placeholder="e.g. Foreign sediment buildup obstructing 4500W heating element"
+              value={confirmedCause}
+              onChange={(e) => setConfirmedCause(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="desc">Work Completed Summary *</label>
+            <input
+              id="desc"
+              type="text"
+              placeholder="e.g. Flushed tank, replaced 4500W copper heating element, tested hot water flow"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="repaired">Detailed Repair & Service Performed *</label>
+            <textarea
+              id="repaired"
+              rows={4}
+              placeholder="Detailed breakdown of mechanical, electrical, or plumbing operations executed..."
+              value={repairPerformed}
+              onChange={(e) => setRepairPerformed(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Parts / Materials Consumed Table */}
+          <div className="form-group">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label style={{ margin: 0 }}>Materials and Replacement Parts Consumed</label>
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                onClick={handleAddPart}
+              >
+                <Plus size={12} />
+                <span>Add Part</span>
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {partsUsed.map((part, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Part Name or SKU (e.g. 4500W Heating Element)"
+                    value={part.name}
+                    onChange={(e) => handlePartChange(idx, 'name', e.target.value)}
+                    style={{ flex: 3 }}
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Qty"
+                    value={part.quantity}
+                    onChange={(e) => handlePartChange(idx, 'quantity', e.target.value)}
+                    style={{ width: '80px' }}
+                  />
+                  {partsUsed.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => handleRemovePart(idx)}
+                      style={{ padding: '6px' }}
+                      title="Remove part row"
+                    >
+                      <Trash2 size={14} style={{ color: 'var(--color-error)' }} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Mandatory After-Work Photographic Evidence */}
+          <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)', marginTop: 'var(--space-4)' }}>
+            <PhotoUploader
+              photos={afterPhotos}
+              onPhotosChange={setAfterPhotos}
+              label="Mandatory After-Work Evidence Photos (Min 1, Max 4) *"
+              maxPhotos={4}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="remarks">Completion Notes / Resident Interaction Remarks</label>
+            <textarea
+              id="remarks"
+              rows={2}
+              placeholder="e.g. Resident inspected hot water output and confirmed full restoration. Area cleaned."
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: 'var(--space-5)', borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)' }}>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => navigate(`/jobs/${id}`)}
+              disabled={submitting}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={submitting}
+            >
+              <CheckSquare size={14} />
+              <span>Review & Submit for Verification</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Confirmation Dialog Before Final Submission */}
+      <ConfirmationDialog
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={handleConfirmSubmit}
+        title="Submit Completion for Verification?"
+        message={`Are you sure you want to submit the completion report for ${job.id}? This will transition the job to Awaiting Verification for supervisor/resident inspection.`}
+        confirmLabel="Yes, Submit Completion"
+        loading={submitting}
+      />
+    </div>
+  );
+}
