@@ -300,14 +300,57 @@ export default function CompleteJob() {
             </div>
           </div>
 
-          {/* Mandatory After-Work Photographic Evidence */}
+          {/* Visual Evidence: Before Complaint Photo Reference & After-Work Photo Uploader */}
           <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)', marginTop: 'var(--space-4)' }}>
-            <PhotoUploader
-              photos={afterPhotos}
-              onPhotosChange={setAfterPhotos}
-              label="Mandatory After-Work Evidence Photos (Min 1, Max 4) *"
-              maxPhotos={4}
-            />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+              
+              {/* Left: Original Before Photo (Reference) */}
+              <div style={{ border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg-card)', padding: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+                  <span style={{ backgroundColor: 'var(--color-error)', color: '#fff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius-xs)' }}>
+                    BEFORE
+                  </span>
+                  <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: 'var(--color-error-text)' }}>
+                    Original Complaint Issue Photo
+                  </span>
+                </div>
+                {((job.beforePhotos && job.beforePhotos[0]) || (job.attachments && job.attachments[0])) ? (
+                  <div style={{ height: '140px', borderRadius: 'var(--radius-xs)', overflow: 'hidden', background: '#0F172A' }}>
+                    <img 
+                      src={((job.beforePhotos && job.beforePhotos[0]) || (job.attachments && job.attachments[0])).fileUrl} 
+                      alt="Before Issue" 
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                    />
+                  </div>
+                ) : (
+                  <div style={{ height: '140px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-bg-alt)', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}>
+                    No initial photo on record
+                  </div>
+                )}
+                <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', marginTop: '6px' }}>
+                  {job.complaintSymptoms?.symptoms || job.complaintTitle}
+                </div>
+              </div>
+
+              {/* Right: Mandatory After-Work Resolution Photo Uploader */}
+              <div style={{ border: '1px solid var(--color-success-border)', borderRadius: 'var(--radius-sm)', background: '#F0FDF4', padding: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+                  <span style={{ backgroundColor: 'var(--color-success)', color: '#fff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius-xs)' }}>
+                    AFTER
+                  </span>
+                  <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: 'var(--color-success-text)' }}>
+                    Resolved Work Photo Proof *
+                  </span>
+                </div>
+                <PhotoUploader
+                  photos={afterPhotos}
+                  onPhotosChange={setAfterPhotos}
+                  label="Upload Resolved / Finished Work Photo *"
+                  maxPhotos={4}
+                />
+              </div>
+
+            </div>
           </div>
 
           <div className="form-group">

@@ -1,17 +1,30 @@
 // Job Service
-// Handles assigned jobs, lifecycle actions, timeline updates, and backend synchronization
+// Handles assigned complaints, role authorization, status updates, and persistence
 
 import { MOCK_JOBS } from '../data/mockJobs';
 import { api, isMockEnabled } from './apiClient';
 
-const STORAGE_KEY = 'bee_tech_assigned_jobs';
+const STORAGE_KEY = 'bee_tech_assigned_jobs_v2';
+
+export function isJobAuthorizedForRole(job, role) {
+  if (!role || role === 'ADMIN') return true;
+  if (role === 'MAINTENANCE_TECHNICIAN' || role === 'TECHNICIAN' || role === 'GENERAL') {
+    return isJobAuthorizedForRole(job, 'PLUMBER') || isJobAuthorizedForRole(job, 'WATER_WORKER');
+  }
+  if (job.role === role) return true;
+  if (role === 'WATER_WORKER' && (job.serviceCategory === 'Water Supply' || job.serviceCategory === 'Water' || job.id.startsWith('JOB-W'))) return true;
+  if (role === 'ELECTRICITY_WORKER' && (job.serviceCategory === 'Electricity' || job.serviceCategory === 'Power Supply' || (job.id.startsWith('JOB-E') && !job.id.startsWith('JOB-EL')))) return true;
+  if (role === 'PLUMBER' && (job.serviceCategory === 'Plumbing' || job.id.startsWith('JOB-P') || ['JOB-100234', 'JOB-100237', 'JOB-100238', 'JOB-100240'].includes(job.id))) return true;
+  if (role === 'ELECTRICIAN' && (job.serviceCategory === 'Electrical' || job.id.startsWith('JOB-EL') || ['JOB-100235', 'JOB-100236', 'JOB-100241', 'JOB-100242'].includes(job.id))) return true;
+  return false;
+}
 
 function loadStoredJobs() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].beforePhotos) {
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed.some(j => j.role)) {
         return parsed;
       }
     }
@@ -33,6 +46,8 @@ function saveStoredJobs(jobs) {
 export const jobService = {
   async getAssignedJobs(filters = {}) {
     let jobs = loadStoredJobs();
+    const currentUser = api.getUser();
+    const userRole = currentUser?.role;
 
     // Try backend if connected
     try {
@@ -46,51 +61,112 @@ export const jobService = {
       if (!isMockEnabled) throw e;
     }
 
-    // Apply Filters
+    // 1. Role-based security filter
     let filtered = [...jobs];
+    if (userRole && userRole !== 'ADMIN') {
+      filtered = filtered.filter(j => isJobAuthorizedForRole(j, userRole));
+    } else if (filters.roleFilter && filters.roleFilter !== 'ALL') {
+      filtered = filtered.filter(j => isJobAuthorizedForRole(j, filters.roleFilter));
+    }
 
+    // 2. Search Filter
     if (filters.search) {
       const q = filters.search.toLowerCase().trim();
       filtered = filtered.filter(j =>
+        (j.displayId && j.displayId.toLowerCase().includes(q)) ||
         j.id.toLowerCase().includes(q) ||
         j.complaintTitle.toLowerCase().includes(q) ||
-        j.property.name.toLowerCase().includes(q) ||
-        j.property.unit.toLowerCase().includes(q)
+        (j.property?.name && j.property.name.toLowerCase().includes(q)) ||
+        (j.property?.unit && j.property.unit.toLowerCase().includes(q))
       );
     }
 
+    // 3. Status Filter
     if (filters.status && filters.status !== 'ALL') {
-      filtered = filtered.filter(j => j.status === filters.status);
+      filtered = filtered.filter(j => {
+        if (filters.status === 'PENDING') return j.status === 'ASSIGNED' || j.status === 'PENDING';
+        return j.status === filters.status;
+      });
     }
 
+    // 4. Priority Filter
     if (filters.priority && filters.priority !== 'ALL') {
       filtered = filtered.filter(j => j.priority === filters.priority);
     }
 
-    if (filters.sort) {
-      if (filters.sort === 'newest') {
-        filtered.sort((a, b) => new Date(b.assignedAt) - new Date(a.assignedAt));
-      } else if (filters.sort === 'oldest') {
-        filtered.sort((a, b) => new Date(a.assignedAt) - new Date(b.assignedAt));
-      } else if (filters.sort === 'deadline') {
-        filtered.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
-      }
-    } else {
-      filtered.sort((a, b) => new Date(b.assignedAt) - new Date(a.assignedAt));
-    }
+    // 5. Sorting
+    filtered.sort((a, b) => new Date(b.assignedAt || b.reportedAt) - new Date(a.assignedAt || a.reportedAt));
 
     return filtered;
   },
 
   async getJobById(jobId) {
     const jobs = loadStoredJobs();
-    const job = jobs.find(j => j.id === jobId || j.complaintId === jobId);
+    const currentUser = api.getUser();
+    const userRole = currentUser?.role;
+    const job = jobs.find(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
 
     if (!job) {
-      throw new Error(`Job ${jobId} not found or you are not authorized to access it.`);
+      throw new Error(`Complaint ${jobId} not found.`);
+    }
+
+    // Enforce role authorization
+    if (userRole && userRole !== 'ADMIN' && !isJobAuthorizedForRole(job, userRole)) {
+      throw new Error('Access Denied: You do not have permission to view or update complaints for other roles.');
     }
 
     return { ...job };
+  },
+
+  // Streamlined update method for Screen 2 (Details & Update)
+  async updateComplaint(jobId, { status, note, beforePhotos, afterPhotos }) {
+    const currentUser = api.getUser();
+    const userRole = currentUser?.role;
+    const jobs = loadStoredJobs();
+    const index = jobs.findIndex(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
+
+    if (index === -1) throw new Error('Complaint not found.');
+
+    const job = jobs[index];
+    if (userRole && userRole !== 'ADMIN' && !isJobAuthorizedForRole(job, userRole)) {
+      throw new Error('Access Denied: You do not have permission to update complaints for other roles.');
+    }
+
+    const now = new Date().toISOString();
+    const updatedJob = {
+      ...job,
+      status: status || job.status,
+      technicianNote: note !== undefined ? note : (job.technicianNote || ''),
+      beforePhotos: beforePhotos !== undefined ? beforePhotos : (job.beforePhotos || []),
+      afterPhotos: afterPhotos !== undefined ? afterPhotos : (job.afterPhotos || []),
+      updatedAt: now,
+      timeline: [
+        ...(job.timeline || []),
+        {
+          id: `evt-${Date.now()}`,
+          title: `Status Updated to ${status}`,
+          description: note ? `Note: "${note}"` : 'Status updated by worker.',
+          timestamp: now,
+          user: currentUser?.name || 'Worker'
+        }
+      ]
+    };
+
+    jobs[index] = updatedJob;
+    saveStoredJobs(jobs);
+
+    try {
+      if (api.backendAvailable) {
+        await api.put(`/work-orders/${job.workOrderId || jobId}`, {
+          status: updatedJob.status,
+          notes: updatedJob.technicianNote
+        });
+      }
+    } catch (e) {
+      console.warn('Backend update call skipped:', e.message);
+    }
+
+    return updatedJob;
   },
 
   async startWork(jobId, inspectionData) {

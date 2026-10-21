@@ -26,7 +26,15 @@ class ApiClient {
   getUser() {
     try {
       const userStr = localStorage.getItem('bee_tech_user');
-      return userStr ? JSON.parse(userStr) : null;
+      if (!userStr) return null;
+      const parsed = JSON.parse(userStr);
+      if (parsed && (!parsed.role || parsed.role === 'MAINTENANCE_TECHNICIAN' || parsed.role === 'TECHNICIAN' || parsed.role === 'GENERAL')) {
+        parsed.role = parsed.name?.toLowerCase().includes('raju') ? 'PLUMBER' : 'WATER_WORKER';
+        if (!parsed.roleTitle) parsed.roleTitle = parsed.role === 'PLUMBER' ? 'Plumber' : 'Water Worker';
+        if (!parsed.roleCategory) parsed.roleCategory = parsed.role === 'PLUMBER' ? 'Plumbing' : 'Water Supply';
+        localStorage.setItem('bee_tech_user', JSON.stringify(parsed));
+      }
+      return parsed;
     } catch (e) {
       return null;
     }
