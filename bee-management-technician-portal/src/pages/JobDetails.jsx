@@ -1,506 +1,639 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { 
-  Briefcase, 
+  ArrowLeft, 
   MapPin, 
   User, 
   Phone, 
-  Mail, 
-  Calendar, 
-  Clock, 
-  Wrench, 
-  Play, 
-  PlusCircle, 
-  PauseCircle, 
-  MessageSquare, 
-  CheckSquare, 
-  ShieldCheck, 
+  Camera, 
+  CheckCircle2, 
   AlertTriangle, 
-  ChevronRight, 
-  FileText, 
-  FileCheck 
+  Clock, 
+  Save, 
+  Trash2, 
+  UploadCloud,
+  ShieldAlert,
+  Check
 } from 'lucide-react';
 import { jobService } from '../services/jobService';
-import StatusBadge from '../components/common/StatusBadge';
-import PriorityBadge from '../components/common/PriorityBadge';
-import GatePassDetails from '../components/gatePass/GatePassDetails';
-import WorkTimeline from '../components/jobs/WorkTimeline';
-import AttachmentGallery from '../components/jobs/AttachmentGallery';
-import BeforeAfterComparison from '../components/jobs/BeforeAfterComparison';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import LoadingState from '../components/common/LoadingState';
-import ErrorState from '../components/common/ErrorState';
 
 export default function JobDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { isDark } = useTheme ? useTheme() : { isDark: false };
 
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchJob = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await jobService.getJobById(id);
-      setJob(data);
-    } catch (err) {
-      setError(err.message || 'Job record not found.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Form State
+  const [status, setStatus] = useState('ASSIGNED');
+  const [note, setNote] = useState('');
+  const [beforePhotoUrl, setBeforePhotoUrl] = useState('');
+  const [afterPhotoUrl, setAfterPhotoUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   useEffect(() => {
+    async function fetchJob() {
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await jobService.getJobById(id);
+        setJob(data);
+        setStatus(data.status || 'ASSIGNED');
+        setNote(data.technicianNote || '');
+        if (data.beforePhotos && data.beforePhotos.length > 0) {
+          setBeforePhotoUrl(data.beforePhotos[0].fileUrl);
+        }
+        if (data.afterPhotos && data.afterPhotos.length > 0) {
+          setAfterPhotoUrl(data.afterPhotos[0].fileUrl);
+        }
+      } catch (err) {
+        setError(err.message || 'Complaint record not found.');
+      } finally {
+        setLoading(false);
+      }
+    }
     fetchJob();
   }, [id]);
 
-  if (loading) return <LoadingState message="Loading complete complaint details..." />;
-  if (error || !job) return <ErrorState message={error} onRetry={fetchJob} />;
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setSaveSuccess(false);
+
+    try {
+      const beforePhotos = beforePhotoUrl ? [
+        {
+          id: `bp-${Date.now()}`,
+          fileName: 'before_photo.jpg',
+          fileUrl: beforePhotoUrl,
+          caption: 'Before repair photo uploaded by worker'
+        }
+      ] : [];
+
+      const afterPhotos = afterPhotoUrl ? [
+        {
+          id: `ap-${Date.now()}`,
+          fileName: 'after_photo.jpg',
+          fileUrl: afterPhotoUrl,
+          caption: 'Resolved repair photo uploaded by worker'
+        }
+      ] : [];
+
+      const updated = await jobService.updateComplaint(id, {
+        status,
+        note,
+        beforePhotos,
+        afterPhotos
+      });
+
+      setJob(updated);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 4000);
+    } catch (err) {
+      alert(err.message || 'Failed to update complaint.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Simple file reader for photo uploads
+  const handlePhotoUpload = (e, type) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (type === 'before') {
+          setBeforePhotoUrl(event.target.result);
+        } else {
+          setAfterPhotoUrl(event.target.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  if (loading) {
+    return <LoadingState message="Loading complaint details..." />;
+  }
+
+  // Access Denied / Error State
+  if (error || !job) {
+    return (
+      <div style={{
+        maxWidth: '560px',
+        margin: '60px auto',
+        backgroundColor: '#FFFFFF',
+        borderRadius: '18px',
+        border: '1.5px solid #FECACA',
+        padding: '36px 28px',
+        textAlign: 'center',
+        boxShadow: '0 4px 14px rgba(220, 38, 38, 0.08)'
+      }}>
+        <div style={{
+          width: '56px',
+          height: '56px',
+          borderRadius: '50%',
+          backgroundColor: '#FEF2F2',
+          color: '#DC2626',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: '16px'
+        }}>
+          <ShieldAlert size={28} />
+        </div>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', margin: '0 0 8px 0' }}>
+          Access Restricted
+        </h2>
+        <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 24px 0', lineHeight: 1.5 }}>
+          {error}
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          style={{
+            padding: '10px 24px',
+            borderRadius: '20px',
+            backgroundColor: '#2563EB',
+            color: '#FFFFFF',
+            border: 'none',
+            fontSize: '0.88rem',
+            fontWeight: 700,
+            cursor: 'pointer'
+          }}
+        >
+          Return to My Dashboard
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div>
-      {/* Top Header with Breadcrumbs & Permitted Actions */}
-      <div className="page-header" style={{ marginBottom: 'var(--space-4)' }}>
-        <div className="page-title-group">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1.25rem', color: 'var(--color-primary)' }}>
-              {job.id}
-            </span>
-            <PriorityBadge priority={job.priority} />
-            <StatusBadge status={job.status} />
-          </div>
-          <h1>{job.complaintTitle}</h1>
-          <p style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-xs)' }}>
-            <MapPin size={13} />
-            <span>{job.property.name} • {job.property.tower ? `${job.property.tower}, ` : ''}{job.property.unit}</span>
-          </p>
-        </div>
-
-        {/* Section I — Permitted Job Actions Bar */}
-        <div className="page-actions">
-          {job.status === 'ASSIGNED' && (
-            <button 
-              className="btn-primary" 
-              onClick={() => navigate(`/jobs/${job.id}/start-work`)}
-            >
-              <Play size={15} />
-              <span>Start Work / Inspection</span>
-            </button>
-          )}
-
-          {job.status === 'IN_PROGRESS' && (
-            <>
-              <button 
-                className="btn-secondary" 
-                onClick={() => navigate(`/jobs/${job.id}/work-updates`)}
-              >
-                <PlusCircle size={15} />
-                <span>Add Work Update</span>
-              </button>
-              <button 
-                className="btn-primary" 
-                onClick={() => navigate(`/jobs/${job.id}/complete`)}
-              >
-                <CheckSquare size={15} />
-                <span>Complete Job</span>
-              </button>
-            </>
-          )}
-
-          {(job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS') && (
-            <button 
-              className="btn-outline" 
-              onClick={() => navigate(`/jobs/${job.id}/hold`)}
-              title="Report blocker or place job on hold"
-            >
-              <PauseCircle size={15} />
-              <span>Put On Hold</span>
-            </button>
-          )}
-
-          {job.status === 'ON_HOLD' && (
-            <button 
-              className="btn-primary" 
-              onClick={() => navigate(`/jobs/${job.id}/start-work`)}
-            >
-              <Play size={15} />
-              <span>Resume Work</span>
-            </button>
-          )}
-
-          {(job.status === 'COMPLETED' || job.status === 'VERIFIED' || job.status === 'REWORK_REQUIRED') && (
-            <button 
-              className="btn-secondary" 
-              onClick={() => navigate(`/jobs/${job.id}/verification`)}
-            >
-              <ShieldCheck size={15} />
-              <span>View Verification</span>
-            </button>
-          )}
-
-          {job.status === 'REWORK_REQUIRED' && (
-            <button 
-              className="btn-primary" 
-              onClick={() => navigate(`/jobs/${job.id}/complete?rework=true`)}
-            >
-              <FileCheck size={15} />
-              <span>Address Corrections</span>
-            </button>
-          )}
-
-          {/* Supervisor Communication is always available */}
-          <button 
-            className="btn-outline" 
-            onClick={() => navigate(`/jobs/${job.id}/message-supervisor`)}
-          >
-            <MessageSquare size={15} />
-            <span>Message Supervisor</span>
-          </button>
-        </div>
+    <div style={{ maxWidth: '780px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      
+      {/* 1. Back Button */}
+      <div>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+            border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+            padding: '8px 18px',
+            borderRadius: '20px',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            color: isDark ? '#60A5FA' : '#2563EB',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = isDark ? '#334155' : '#EFF6FF';
+            e.currentTarget.style.borderColor = '#2563EB';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = isDark ? '#1E293B' : '#FFFFFF';
+            e.currentTarget.style.borderColor = isDark ? '#334155' : '#DBEAFE';
+          }}
+        >
+          <ArrowLeft size={16} />
+          <span>Back to Complaints</span>
+        </button>
       </div>
 
-      {/* Main Sections Layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.15fr)', gap: 'var(--space-4)' }}>
+      {/* 2. Success Alert */}
+      {saveSuccess && (
+        <div style={{
+          backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#ECFDF5',
+          border: `1.5px solid ${isDark ? '#064E3B' : '#A7F3D0'}`,
+          borderRadius: '14px',
+          padding: '14px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          color: isDark ? '#34D399' : '#065F46',
+          fontSize: '0.9rem',
+          fontWeight: 700
+        }}>
+          <CheckCircle2 size={20} color="#10B981" />
+          <span>Complaint status and notes saved successfully!</span>
+        </div>
+      )}
+
+      {/* 3. Main Complaint Details Card */}
+      <div style={{
+        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+        borderRadius: '18px',
+        border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+        boxShadow: isDark ? '0 2px 10px rgba(0, 0, 0, 0.3)' : '0 2px 8px rgba(0, 0, 0, 0.02)',
+        padding: '28px 24px'
+      }}>
         
-        {/* Left Side: Overview, Gate Pass, Resident, Location, Symptoms, Photos, Diagnosis */}
-        <div>
-          {/* SECTION A — Job Overview */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <Briefcase size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section A — Job Overview</span>
-              </div>
-              <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Case: <strong style={{ color: 'var(--color-text-primary)' }}>{job.complaintId}</strong>
-              </span>
+        {/* Top Meta Header: ID, Badges */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
+          marginBottom: '16px'
+        }}>
+          <div>
+            <div style={{
+              display: 'inline-block',
+              padding: '3px 10px',
+              borderRadius: '8px',
+              backgroundColor: isDark ? '#0F172A' : '#EFF6FF',
+              color: isDark ? '#60A5FA' : '#2563EB',
+              fontSize: '0.85rem',
+              fontWeight: 800,
+              fontFamily: 'monospace',
+              marginBottom: '6px',
+              border: `1px solid ${isDark ? '#334155' : '#DBEAFE'}`
+            }}>
+              {job.displayId || job.id}
             </div>
+            <h1 style={{
+              fontSize: '1.35rem',
+              fontWeight: 800,
+              color: isDark ? '#F8FAFC' : '#0F172A',
+              margin: 0,
+              lineHeight: 1.3
+            }}>
+              {job.complaintTitle}
+            </h1>
+          </div>
 
-            <div className="detail-grid" style={{ marginBottom: 'var(--space-4)' }}>
-              <div className="detail-item">
-                <span className="detail-label">Service Category</span>
-                <span className="detail-value">{job.serviceCategory}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Subcategory</span>
-                <span className="detail-value">{job.subCategory}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Reported Date & Time</span>
-                <span className="detail-value" style={{ fontSize: 'var(--font-size-xs)' }}>
-                  {new Date(job.reportedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                </span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Assigned Date & Time</span>
-                <span className="detail-value" style={{ fontSize: 'var(--font-size-xs)' }}>
-                  {new Date(job.assignedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                </span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">SLA Resolution Target</span>
-                <span className="detail-value" style={{ color: 'var(--color-warning)', fontSize: 'var(--font-size-xs)' }}>
-                  {new Date(job.deadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ({job.slaStatus})
-                </span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Assigned Supervisor</span>
-                <span className="detail-value">{job.supervisor?.name || 'David Vance'}</span>
-              </div>
-            </div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            {/* Priority Badge */}
+            <span style={{
+              padding: '4px 10px',
+              borderRadius: '20px',
+              fontSize: '0.75rem',
+              fontWeight: 800,
+              backgroundColor: job.priority === 'URGENT' 
+                ? (isDark ? 'rgba(220, 38, 38, 0.2)' : '#FEE2E2') 
+                : (isDark ? 'rgba(217, 119, 6, 0.2)' : '#FEF3C7'),
+              color: job.priority === 'URGENT' ? '#EF4444' : '#F59E0B'
+            }}>
+              {job.priority} Priority
+            </span>
 
-            {/* Preserved Full Original Resident Complaint Description */}
-            <div style={{ background: 'var(--color-bg-surface)', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', marginBottom: 'var(--space-3)' }}>
-              <div style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: '4px' }}>
-                Original Complaint Description Submitted by Resident:
-              </div>
-              <p style={{ color: 'var(--color-text-primary)', fontSize: 'var(--font-size-sm)', margin: 0, lineHeight: 1.5 }}>
-                "{job.originalDescription}"
-              </p>
-            </div>
-
-            {/* Work Instructions */}
-            {job.workInstructions && (
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                <strong>Work Instructions:</strong> {job.workInstructions}
-              </div>
-            )}
-          </section>
-
-          {/* SECTION B — Gate Pass & Property Access (Directly after Section A, before Section C) */}
-          <GatePassDetails gatePassId={job.gatePassId} jobId={job.id} />
-
-          {/* SECTION C — Resident Information */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <User size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section C — Resident Information</span>
-              </div>
-            </div>
-
-            <div className="detail-grid" style={{ marginBottom: 'var(--space-3)' }}>
-              <div className="detail-item">
-                <span className="detail-label">Resident Name</span>
-                <span className="detail-value">{job.resident.name}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Authorized Contact</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
-                  <span className="detail-value">{job.resident.contactNumber}</span>
-                  <a 
-                    href={`tel:${job.resident.contactNumber}`} 
-                    className="btn-secondary btn-sm" 
-                    style={{ padding: '2px 6px', fontSize: '0.7rem' }}
-                    title="Call Resident"
-                  >
-                    <Phone size={11} />
-                    <span>Call</span>
-                  </a>
-                </div>
-              </div>
-              {job.resident.email && (
-                <div className="detail-item">
-                  <span className="detail-label">Email</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
-                    <span className="detail-value" style={{ fontSize: 'var(--font-size-xs)' }}>{job.resident.email}</span>
-                    <a 
-                      href={`mailto:${job.resident.email}`} 
-                      className="btn-outline btn-sm" 
-                      style={{ padding: '2px 6px', fontSize: '0.7rem' }}
-                      title="Email Resident"
-                    >
-                      <Mail size={11} />
-                      <span>Email</span>
-                    </a>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {job.resident.accessNotes && (
-              <div style={{ fontSize: 'var(--font-size-xs)', background: 'var(--color-bg-alt)', padding: '8px 10px', borderRadius: 'var(--radius-sm)' }}>
-                <strong>Resident Access Notes:</strong> {job.resident.accessNotes}
-              </div>
-            )}
-          </section>
-
-          {/* SECTION D — Property and Exact Job Location */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <MapPin size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section D — Property and Exact Location</span>
-              </div>
-            </div>
-
-            <div className="detail-grid" style={{ marginBottom: 'var(--space-3)' }}>
-              <div className="detail-item">
-                <span className="detail-label">Property / Community</span>
-                <span className="detail-value">{job.property.name}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Tower / Block</span>
-                <span className="detail-value">{job.property.tower || 'N/A'}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Floor & Flat/Unit</span>
-                <span className="detail-value">{job.property.floor} • {job.property.unit}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Site Contact</span>
-                <span className="detail-value">{job.property.contactPerson} ({job.property.contactNumber})</span>
-              </div>
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                <span className="detail-label">Exact Location Inside Unit</span>
-                <span className="detail-value">{job.property.exactLocation}</span>
-              </div>
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                <span className="detail-label">Property Address</span>
-                <span className="detail-value" style={{ fontSize: 'var(--font-size-xs)' }}>{job.property.address}</span>
-              </div>
-            </div>
-          </section>
-
-          {/* SECTION E — Complaint Symptoms and Impact */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <FileText size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section E — Complaint Symptoms & Impact</span>
-              </div>
-            </div>
-
-            <div className="detail-grid">
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                <span className="detail-label">Observed Symptoms Reported by Resident</span>
-                <span className="detail-value">{job.complaintSymptoms.symptoms}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Problem Started</span>
-                <span className="detail-value">{job.complaintSymptoms.problemStarted}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label">Resident Suspected Cause</span>
-                <span className="detail-value">{job.complaintSymptoms.suspectedCause}</span>
-              </div>
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                <span className="detail-label">Impact on Residents</span>
-                <span className="detail-value">{job.complaintSymptoms.impact}</span>
-              </div>
-              {job.complaintSymptoms.accessRestrictions && (
-                <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                  <span className="detail-label">Resident Access Restrictions</span>
-                  <span className="detail-value">{job.complaintSymptoms.accessRestrictions}</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* SECTION F — Complaint Issue & Resolution Proof (Before & After) */}
-          <BeforeAfterComparison 
-            job={job}
-            onUploadAfterClick={() => navigate(`/jobs/${job.id}/complete`)}
-          />
-
-          {/* Additional Complaint Documents */}
-          {job.attachments && job.attachments.length > 0 && (
-            <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-              <div className="card-header">
-                <div className="card-title">
-                  <span>Additional Resident Attachments ({job.attachments.length})</span>
-                </div>
-              </div>
-              <AttachmentGallery attachments={job.attachments} />
-            </section>
-          )}
-
-          {/* SECTION G — Inspection and Diagnosis */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <Wrench size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section G — Technician Inspection & Diagnosis</span>
-              </div>
-              {job.status === 'ASSIGNED' && (
-                <button 
-                  className="btn-secondary btn-sm" 
-                  onClick={() => navigate(`/jobs/${job.id}/start-work`)}
-                >
-                  Record Inspection
-                </button>
-              )}
-            </div>
-
-            {job.inspection ? (
-              <div className="detail-grid">
-                <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                  <span className="detail-label">Confirmed Preliminary Diagnosis</span>
-                  <span className="detail-value" style={{ color: 'var(--color-primary)' }}>
-                    {job.inspection.preliminaryDiagnosis}
-                  </span>
-                </div>
-                <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                  <span className="detail-label">Initial Inspection Notes</span>
-                  <p style={{ margin: 0, fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', lineHeight: 1.4 }}>
-                    {job.inspection.notes}
-                  </p>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Tools & Parts Required</span>
-                  <span className="detail-value">{job.inspection.toolsRequired || 'Standard tool kit'}</span>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Inspection Started At</span>
-                  <span className="detail-value" style={{ fontSize: 'var(--font-size-xs)' }}>
-                    {new Date(job.inspection.startedAt).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)', padding: 'var(--space-2)' }}>
-                Inspection not yet conducted. Click "Start Work / Inspection" to commence work and record findings.
-              </div>
-            )}
-          </section>
-
+            {/* Current Status Badge */}
+            <span style={{
+              padding: '4px 12px',
+              borderRadius: '20px',
+              fontSize: '0.75rem',
+              fontWeight: 800,
+              backgroundColor: 
+                job.status === 'COMPLETED' ? (isDark ? 'rgba(5, 150, 105, 0.2)' : '#D1FAE5') :
+                job.status === 'IN_PROGRESS' ? (isDark ? 'rgba(37, 99, 235, 0.2)' : '#DBEAFE') : 
+                (isDark ? 'rgba(217, 119, 6, 0.2)' : '#FEF3C7'),
+              color: 
+                job.status === 'COMPLETED' ? (isDark ? '#34D399' : '#059669') :
+                job.status === 'IN_PROGRESS' ? (isDark ? '#60A5FA' : '#1D4ED8') : 
+                (isDark ? '#FBBF24' : '#D97706')
+            }}>
+              {job.status === 'ASSIGNED' ? 'Pending' : job.status.replace('_', ' ')}
+            </span>
+          </div>
         </div>
 
-        {/* Right Side: Timeline, Supervisor Help Box, Work Updates */}
-        <div>
-          {/* SECTION H — Work Timeline */}
-          <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="card-header">
-              <div className="card-title">
-                <Clock size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Section H — Work Timeline</span>
-              </div>
+        {/* Location & Property Information */}
+        <div style={{
+          backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+          borderRadius: '12px',
+          border: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
+          padding: '14px 18px',
+          marginBottom: '20px',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: '12px'
+        }}>
+          <div>
+            <div style={{ fontSize: '0.75rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 600 }}>Location</div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: isDark ? '#F8FAFC' : '#0F172A', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <MapPin size={15} color="#3B82F6" />
+              <span>{job.property?.name}</span>
             </div>
-            <WorkTimeline events={job.timeline} />
-          </section>
+            {job.property?.unit && (
+              <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px' }}>
+                Unit: {job.property.unit} {job.property.tower ? `(${job.property.tower})` : ''}
+              </div>
+            )}
+          </div>
 
-          {/* Supervisor Communication Shortcut */}
-          <div className="card" style={{ marginBottom: 'var(--space-4)', background: 'var(--color-bg-surface)' }}>
-            <div className="card-header" style={{ borderBottomColor: 'var(--color-border)' }}>
-              <div className="card-title">
-                <MessageSquare size={18} style={{ color: 'var(--color-primary)' }} />
-                <span>Need Assistance?</span>
+          <div>
+            <div style={{ fontSize: '0.75rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 600 }}>Resident Contact</div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: isDark ? '#F8FAFC' : '#0F172A', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <User size={15} color="#3B82F6" />
+              <span>{job.resident?.name || 'Resident'}</span>
+            </div>
+            {job.resident?.contactNumber && (
+              <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px' }}>
+                {job.resident.contactNumber}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Resident's Complaint Description */}
+        <div style={{ marginBottom: '24px' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: isDark ? '#CBD5E1' : '#334155', marginBottom: '6px' }}>
+            Resident's Description
+          </div>
+          <div style={{
+            backgroundColor: isDark ? '#0F172A' : '#EFF6FF',
+            border: `1px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+            borderRadius: '12px',
+            padding: '14px 18px',
+            fontSize: '0.9rem',
+            color: isDark ? '#E2E8F0' : '#1E293B',
+            lineHeight: 1.5
+          }}>
+            {job.originalDescription || 'No description provided by resident.'}
+          </div>
+        </div>
+
+        {/* =================================================== */}
+        {/* UPDATE FORM: Status, Short Note, Photos, Save Button */}
+        {/* =================================================== */}
+        <form onSubmit={handleSave} style={{ borderTop: `1.5px solid ${isDark ? '#334155' : '#EFF6FF'}`, paddingTop: '20px' }}>
+          
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', margin: '0 0 16px 0' }}>
+            Update Complaint Status & Notes
+          </h3>
+
+          {/* 1. Status Dropdown */}
+          <div style={{ marginBottom: '18px' }}>
+            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: isDark ? '#CBD5E1' : '#334155', marginBottom: '6px' }}>
+              Select Status
+            </label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              style={{
+                width: '100%',
+                maxWidth: '300px',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                color: isDark ? '#F8FAFC' : '#0F172A',
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <option value="ASSIGNED">Pending (Assigned)</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
+
+          {/* 2. Short Work Note */}
+          <div style={{ marginBottom: '20px' }}>
+            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: isDark ? '#CBD5E1' : '#334155', marginBottom: '6px' }}>
+              Work Note (Short update about repair or inspection)
+            </label>
+            <textarea
+              rows={3}
+              placeholder="e.g. Cleared line blockage, verified water pressure, tightened inlet valve..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                borderRadius: '10px',
+                border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+                fontSize: '0.88rem',
+                color: isDark ? '#F8FAFC' : '#0F172A',
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                outline: 'none',
+                resize: 'vertical',
+                fontFamily: 'inherit',
+                lineHeight: 1.4
+              }}
+            />
+          </div>
+
+          {/* 3. Optional Photos (Before & After) */}
+          <div style={{ marginBottom: '24px' }}>
+            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>
+              Work Photos (Optional Before & After Proof)
+            </label>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+              {/* Before Photo */}
+              <div style={{
+                border: `1.5px dashed ${isDark ? '#334155' : '#DBEAFE'}`,
+                borderRadius: '12px',
+                padding: '14px',
+                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center'
+              }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isDark ? '#94A3B8' : '#475569', marginBottom: '8px' }}>
+                  Before Work Photo
+                </span>
+
+                {beforePhotoUrl ? (
+                  <div style={{ position: 'relative', width: '100%' }}>
+                    <img
+                      src={beforePhotoUrl}
+                      alt="Before repair"
+                      style={{
+                        width: '100%',
+                        height: '140px',
+                        objectFit: 'cover',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setBeforePhotoUrl('')}
+                      style={{
+                        position: 'absolute',
+                        top: '6px',
+                        right: '6px',
+                        backgroundColor: 'rgba(220, 38, 38, 0.9)',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '24px',
+                        height: '24px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                      title="Remove photo"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ) : (
+                  <label style={{
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '16px 0',
+                    width: '100%'
+                  }}>
+                    <Camera size={26} color={isDark ? '#94A3B8' : '#64748B'} />
+                    <span style={{ fontSize: '0.78rem', color: '#3B82F6', fontWeight: 700 }}>
+                      + Upload Before Photo
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handlePhotoUpload(e, 'before')}
+                    />
+                  </label>
+                )}
+              </div>
+
+              {/* After Photo */}
+              <div style={{
+                border: `1.5px dashed ${isDark ? '#334155' : '#DBEAFE'}`,
+                borderRadius: '12px',
+                padding: '14px',
+                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center'
+              }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isDark ? '#94A3B8' : '#475569', marginBottom: '8px' }}>
+                  After Work Photo
+                </span>
+
+                {afterPhotoUrl ? (
+                  <div style={{ position: 'relative', width: '100%' }}>
+                    <img
+                      src={afterPhotoUrl}
+                      alt="After repair"
+                      style={{
+                        width: '100%',
+                        height: '140px',
+                        objectFit: 'cover',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAfterPhotoUrl('')}
+                      style={{
+                        position: 'absolute',
+                        top: '6px',
+                        right: '6px',
+                        backgroundColor: 'rgba(220, 38, 38, 0.9)',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '24px',
+                        height: '24px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                      title="Remove photo"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ) : (
+                  <label style={{
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '16px 0',
+                    width: '100%'
+                  }}>
+                    <CheckCircle2 size={26} color="#059669" />
+                    <span style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 700 }}>
+                      + Upload After Photo
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handlePhotoUpload(e, 'after')}
+                    />
+                  </label>
+                )}
               </div>
             </div>
-            <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', lineHeight: 1.4, marginBottom: 'var(--space-3)' }}>
-              If you lack required parts, face access issues, or need specialist guidance, message your supervisor immediately. 
-              <strong> The assignment remains active until authorized supervisor action.</strong>
-            </p>
-            <button 
-              className="btn-primary btn-sm" 
-              style={{ width: '100%' }}
-              onClick={() => navigate(`/jobs/${job.id}/message-supervisor`)}
+          </div>
+
+          {/* 4. Action Buttons */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '10px' }}>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                padding: '12px 28px',
+                borderRadius: '20px',
+                backgroundColor: '#2563EB',
+                color: '#FFFFFF',
+                border: 'none',
+                fontSize: '0.92rem',
+                fontWeight: 700,
+                cursor: saving ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                transition: 'all 0.15s ease'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1D4ED8'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#2563EB'}
             >
-              <MessageSquare size={14} />
-              <span>Contact Supervisor ({job.supervisor?.name || 'David Vance'})</span>
+              <Save size={16} />
+              <span>{saving ? 'Saving...' : 'Save Update'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              style={{
+                padding: '12px 22px',
+                borderRadius: '20px',
+                backgroundColor: '#F1F5F9',
+                color: '#475569',
+                border: '1px solid #CBD5E1',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Cancel
             </button>
           </div>
 
-          {/* Previous Work Updates */}
-          {job.workUpdates && job.workUpdates.length > 0 && (
-            <div className="card">
-              <div className="card-header">
-                <div className="card-title">
-                  <span>Work Progress Updates</span>
-                </div>
-                <button 
-                  className="btn-outline btn-sm" 
-                  style={{ fontSize: '0.72rem', padding: '2px 6px' }}
-                  onClick={() => navigate(`/jobs/${job.id}/work-updates`)}
-                >
-                  Add Update
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {job.workUpdates.map((update, idx) => (
-                  <div key={update.id || idx} style={{ borderBottom: '1px solid var(--color-border-subtle)', paddingBottom: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 600, fontSize: 'var(--font-size-xs)', color: 'var(--color-primary)' }}>
-                        {update.stage}
-                      </span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
-                        {new Date(update.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-primary)', margin: '4px 0 0', lineHeight: 1.4 }}>
-                      {update.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-        </div>
+        </form>
 
       </div>
+
     </div>
   );
 }

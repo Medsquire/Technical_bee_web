@@ -7,23 +7,28 @@ import {
   Building, 
   Wrench, 
   MapPin, 
-  Shield, 
   KeyRound, 
   Save, 
   X, 
   LogOut, 
   CheckCircle2, 
-  AlertCircle 
+  History, 
+  Bell, 
+  HelpCircle, 
+  DollarSign, 
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
+import ThemeToggle from '../components/common/ThemeToggle';
 
 export default function Profile() {
   const { user, updateProfile, logout } = useAuth();
   const navigate = useNavigate();
 
   const [isEditing, setIsEditing] = useState(false);
-  const [name, setName] = useState(user?.name || 'Raju Kumar');
+  const [name, setName] = useState(user?.name || 'Ravi Kumar');
   const [phone, setPhone] = useState(user?.phone || '+1-555-0142');
   const [email, setEmail] = useState(user?.email || 'technician@zivion.com');
 
@@ -84,17 +89,22 @@ export default function Profile() {
     <div style={{ maxWidth: '820px', margin: '0 auto' }}>
       <div className="page-header">
         <div className="page-title-group">
-          <h1>My Profile & Credentials</h1>
-          <p>Official dispatch technician record registered with BEE Agency Management.</p>
+          <h1>My Profile & Preferences</h1>
+          <p>Official dispatch technician record registered with BEE / ZIVION Management.</p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Dark Mode toggle right beside profile actions */}
+          <div title="Toggle Light / Dark Mode">
+            <ThemeToggle showLabel={true} />
+          </div>
+
           {!isEditing ? (
             <button 
               type="button" 
               className="btn-secondary btn-sm" 
               onClick={() => setIsEditing(true)}
             >
-              <span>Edit Contact Info</span>
+              <span>Edit Info</span>
             </button>
           ) : (
             <button 
@@ -106,6 +116,7 @@ export default function Profile() {
               <span>Cancel</span>
             </button>
           )}
+
           <button 
             type="button" 
             className="btn-danger btn-sm" 
@@ -135,33 +146,39 @@ export default function Profile() {
         </div>
       )}
 
-      {/* Main Profile Card */}
+      {/* Main Profile Card (Matching Picture's Classic Profile View) */}
       <div className="card" style={{ marginBottom: 'var(--space-5)' }}>
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
           <div style={{
-            width: '64px',
-            height: '64px',
+            width: '68px',
+            height: '68px',
             borderRadius: 'var(--radius-full)',
-            background: 'linear-gradient(135deg, var(--color-primary), var(--color-secondary))',
+            background: 'linear-gradient(135deg, var(--color-primary), #0284C7)',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '1.4rem',
-            fontWeight: 700,
-            boxShadow: '0 4px 10px rgba(37, 99, 235, 0.25)'
+            fontSize: '1.5rem',
+            fontWeight: 800,
+            boxShadow: '0 4px 14px rgba(29, 78, 216, 0.3)'
           }}>
-            {user?.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'TC'}
+            {user?.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'RK'}
           </div>
 
           <div>
-            <h2 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-              {user?.name || 'Raju Kumar'}
+            <h2 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 800, color: 'var(--color-text-primary)' }}>
+              {user?.name || 'Ravi Kumar'}
             </h2>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
-              <span className="badge badge-status-completed">Active Technician</span>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px', flexWrap: 'wrap' }}>
+              <span className="duty-toggle-pill on-duty" style={{ padding: '2px 10px', fontSize: '0.72rem' }}>
+                <span className="duty-dot"></span> On Duty
+              </span>
               <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
                 Emp ID: <strong>{user?.employeeNumber || 'EMP-101'}</strong>
+              </span>
+              <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>•</span>
+              <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
+                Maintenance Technician
               </span>
             </div>
           </div>
@@ -183,7 +200,7 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="p-phone">Registered Phone Number (Primary Login)</label>
+              <label htmlFor="p-phone">Registered Phone Number (Login)</label>
               <input
                 id="p-phone"
                 type="tel"
@@ -233,8 +250,104 @@ export default function Profile() {
         </form>
       </div>
 
+      {/* Quick Navigation Cards List (from Picture Screen 3) */}
+      <div className="card" style={{ marginBottom: 'var(--space-5)', padding: 'var(--space-3)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div 
+            onClick={() => navigate('/history')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-sm)',
+              cursor: 'pointer',
+              borderBottom: '1px solid var(--color-border-subtle)',
+              transition: 'background var(--transition-fast)'
+            }}
+            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-bg-surface)'}
+            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div className="category-icon-bubble blue" style={{ width: 36, height: 36 }}>
+                <History size={18} />
+              </div>
+              <div>
+                <span style={{ fontWeight: 600, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)' }}>
+                  Work History
+                </span>
+                <p style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', margin: 0 }}>
+                  Review completed and verified service jobs
+                </p>
+              </div>
+            </div>
+            <ChevronRight size={18} style={{ color: 'var(--color-text-muted)' }} />
+          </div>
+
+          <div 
+            onClick={() => navigate('/notifications')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-sm)',
+              cursor: 'pointer',
+              borderBottom: '1px solid var(--color-border-subtle)',
+              transition: 'background var(--transition-fast)'
+            }}
+            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-bg-surface)'}
+            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div className="category-icon-bubble cyan" style={{ width: 36, height: 36 }}>
+                <Bell size={18} />
+              </div>
+              <div>
+                <span style={{ fontWeight: 600, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)' }}>
+                  Alerts & Dispatch Notices
+                </span>
+                <p style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', margin: 0 }}>
+                  Gate pass approvals and supervisor broadcasts
+                </p>
+              </div>
+            </div>
+            <ChevronRight size={18} style={{ color: 'var(--color-text-muted)' }} />
+          </div>
+
+          <div 
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-sm)',
+              cursor: 'pointer',
+              transition: 'background var(--transition-fast)'
+            }}
+            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-bg-surface)'}
+            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div className="category-icon-bubble emerald" style={{ width: 36, height: 36 }}>
+                <DollarSign size={18} />
+              </div>
+              <div>
+                <span style={{ fontWeight: 600, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)' }}>
+                  Earnings & Performance
+                </span>
+                <p style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', margin: 0 }}>
+                  98% SLA compliance rating • 100% attendance
+                </p>
+              </div>
+            </div>
+            <span className="badge badge-status-completed">Active</span>
+          </div>
+        </div>
+      </div>
+
       {/* Authorized Properties & Skills */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
         <div className="card">
           <div className="card-header">
             <div className="card-title">
@@ -261,10 +374,11 @@ export default function Profile() {
               <span>Assigned Service Properties</span>
             </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {(user?.assignedProperties || ['Greenview Residences', 'Skyline Heights', 'Oakwood Gardens', 'Lakeside Villas']).map((prop, idx) => (
-              <div key={idx} style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-primary)' }}>
-                • {prop}
+              <div key={idx} style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span className="duty-dot" style={{ width: 6, height: 6 }}></span>
+                <span>{prop}</span>
               </div>
             ))}
           </div>
@@ -279,7 +393,7 @@ export default function Profile() {
             <span>Account Security</span>
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <div style={{ fontSize: 'var(--font-size-sm)', fontWeight: 600 }}>Password</div>
             <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>

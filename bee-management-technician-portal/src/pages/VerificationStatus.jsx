@@ -14,6 +14,7 @@ import {
 import { jobService } from '../services/jobService';
 import LoadingState from '../components/common/LoadingState';
 import StatusBadge from '../components/common/StatusBadge';
+import BeforeAfterComparison from '../components/jobs/BeforeAfterComparison';
 
 export default function VerificationStatus() {
   const { id } = useParams();
@@ -209,6 +210,9 @@ export default function VerificationStatus() {
           </button>
         </div>
       </div>
+
+      {/* Visual Resolution Proof: Before Complaint Issue vs After Resolved Work */}
+      <BeforeAfterComparison job={job} />
     </div>
   );
 }

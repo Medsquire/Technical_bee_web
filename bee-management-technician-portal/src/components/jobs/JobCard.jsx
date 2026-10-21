@@ -1,11 +1,80 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Calendar, Clock, Wrench, ChevronRight, Camera, Check } from 'lucide-react';
+import { 
+  MapPin, 
+  Clock, 
+  Wrench, 
+  Zap, 
+  Droplet, 
+  Wind, 
+  ArrowUpDown, 
+  Sparkles, 
+  Hammer, 
+  ShieldCheck, 
+  Camera, 
+  Check, 
+  ArrowRight,
+  Shield
+} from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import PriorityBadge from '../common/PriorityBadge';
 import GatePassBadge from '../common/GatePassBadge';
 
-export default function JobCard({ job }) {
+// Helper to get category icon and color palette matching Agency X theme
+export function getCategoryVisuals(category = '', title = '') {
+  const text = (category + ' ' + title).toLowerCase();
+
+  if (text.includes('lift') || text.includes('elevator')) {
+    return {
+      icon: <ArrowUpDown size={28} />,
+      colorClass: 'blue',
+      label: 'Lift & Elevator Maintenance'
+    };
+  }
+  if (text.includes('water') || text.includes('pump') || text.includes('plumb') || text.includes('leak') || text.includes('drain')) {
+    return {
+      icon: <Droplet size={28} />,
+      colorClass: 'purple',
+      label: 'Plumbing & Drainage'
+    };
+  }
+  if (text.includes('elect') || text.includes('power') || text.includes('light') || text.includes('wire') || text.includes('fuse')) {
+    return {
+      icon: <Zap size={28} />,
+      colorClass: 'cyan',
+      label: 'Electrical Systems'
+    };
+  }
+  if (text.includes('ac') || text.includes('hvac') || text.includes('cool') || text.includes('air conditioner')) {
+    return {
+      icon: <Wind size={28} />,
+      colorClass: 'teal',
+      label: 'HVAC & Climate Control'
+    };
+  }
+  if (text.includes('clean') || text.includes('housekeep') || text.includes('garbage')) {
+    return {
+      icon: <Sparkles size={28} />,
+      label: 'Housekeeping & Sanitization',
+      colorClass: 'teal'
+    };
+  }
+  if (text.includes('door') || text.includes('lock') || text.includes('wood') || text.includes('carpenter')) {
+    return {
+      icon: <Hammer size={28} />,
+      label: 'Carpentry & Fixtures',
+      colorClass: 'amber'
+    };
+  }
+
+  return {
+    icon: <Wrench size={28} />,
+    label: category || 'General Facility Service',
+    colorClass: 'coral'
+  };
+}
+
+export default function JobCard({ job, onNavigateAction }) {
   const navigate = useNavigate();
 
   const handleCardClick = () => {
@@ -15,84 +84,116 @@ export default function JobCard({ job }) {
   const hasBefore = (job.beforePhotos && job.beforePhotos.length > 0) || (job.attachments && job.attachments.length > 0);
   const hasAfter = (job.afterPhotos && job.afterPhotos.length > 0) || (job.completion?.afterPhotos && job.completion.afterPhotos.length > 0);
 
+  const visuals = getCategoryVisuals(job.serviceCategory, job.complaintTitle);
+
+  // Format friendly date and time (e.g. "Sep 24, 2025 • 10:00 AM")
+  const formattedDate = new Date(job.deadline || job.assignedAt).toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric'
+  });
+  const formattedTime = new Date(job.deadline || job.assignedAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
   return (
     <div 
-      className="job-card" 
+      className="agency-service-card" 
       onClick={handleCardClick}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleCardClick(); }}
-      aria-label={`View details for Job ${job.id}`}
+      aria-label={`View details for ${job.complaintTitle}`}
     >
-      <div className="job-card-header">
-        <div>
-          <span className="job-id-code">{job.id}</span>
-          <span style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)', marginLeft: '6px' }}>
-            ({job.complaintId})
-          </span>
+      {/* Top row: Signature Agency X Icon Wrapper + Badges */}
+      <div className="agency-service-top">
+        <div className={`agency-icon-wrapper ${visuals.colorClass}`} title={visuals.label}>
+          {visuals.icon}
         </div>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <PriorityBadge priority={job.priority} />
-          <StatusBadge status={job.status} />
+
+        <div className="agency-service-badges">
+          <span className="agency-job-code">{job.id}</span>
+          <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+            <PriorityBadge priority={job.priority} />
+            <StatusBadge status={job.status} />
+          </div>
         </div>
       </div>
 
-      <h3 className="job-title">{job.complaintTitle}</h3>
+      {/* Title & Service Category */}
+      <h3 className="agency-service-title">{job.complaintTitle}</h3>
 
-      <div className="job-meta-row">
-        <div className="job-meta-item" title="Service Category">
-          <Wrench size={13} style={{ color: 'var(--color-primary)' }} />
-          <span>{job.serviceCategory} • {job.subCategory}</span>
-        </div>
+      {/* Location */}
+      <div className="agency-service-location">
+        <MapPin size={14} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+        <span>
+          {job.property.name} {job.property.tower ? `(${job.property.tower})` : ''} • Unit {job.property.unit}
+        </span>
       </div>
 
-      <div className="job-meta-row">
-        <div className="job-meta-item" title="Property & Unit Location">
-          <MapPin size={13} style={{ color: 'var(--color-text-secondary)' }} />
-          <span style={{ fontWeight: 500 }}>
-            {job.property.name} ({job.property.tower ? `${job.property.tower}, ` : ''}{job.property.unit})
-          </span>
+      {/* Agency X Feature Checklist (from Services V2 Layout) */}
+      <div className="agency-checklist">
+        <div className="agency-check-item">
+          <div className="agency-check-icon">
+            <Check size={11} strokeWidth={3} />
+          </div>
+          <span>Category: <strong>{job.serviceCategory}</strong> ({job.subCategory})</span>
         </div>
-      </div>
 
-      {/* Before / After Photo Status Indicator */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '5px 8px',
-        background: hasAfter ? '#F0FDF4' : hasBefore ? '#FEF2F2' : 'var(--color-bg-alt)',
-        border: `1px solid ${hasAfter ? '#BBF7D0' : hasBefore ? '#FECACA' : 'var(--color-border-subtle)'}`,
-        borderRadius: 'var(--radius-xs)',
-        fontSize: '0.72rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Camera size={13} style={{ color: hasAfter ? 'var(--color-success)' : hasBefore ? 'var(--color-error)' : 'var(--color-text-muted)' }} />
-          <span style={{ fontWeight: 600, color: hasAfter ? 'var(--color-success-text)' : hasBefore ? 'var(--color-error-text)' : 'var(--color-text-secondary)' }}>
-            {hasAfter ? 'Before & After Photos Available' : hasBefore ? 'Complaint Issue Photo Attached' : 'Photos: Pending'}
+        <div className="agency-check-item">
+          <div className="agency-check-icon">
+            <Check size={11} strokeWidth={3} />
+          </div>
+          <span>Schedule: <strong>{formattedDate} • {formattedTime}</strong></span>
+        </div>
+
+        <div className="agency-check-item">
+          <div className="agency-check-icon" style={{
+            background: job.gatePassId ? 'var(--color-accent-teal-bg)' : 'var(--color-neutral-bg)',
+            color: job.gatePassId ? 'var(--color-success-text)' : 'var(--color-text-muted)'
+          }}>
+            {job.gatePassId ? <Check size={11} strokeWidth={3} /> : <Shield size={11} />}
+          </div>
+          <span>
+            Security Clearance: {job.gatePassId ? <strong>Gate Pass {job.gatePassId} Ready</strong> : 'No Pass Required'}
           </span>
         </div>
+
         {hasAfter && (
-          <span style={{ color: 'var(--color-success)', fontWeight: 700, fontSize: '0.68rem', display: 'flex', alignItems: 'center', gap: '2px' }}>
-            <Check size={11} />
-            <span>Resolved Proof</span>
-          </span>
+          <div className="agency-check-item">
+            <div className="agency-check-icon" style={{ background: 'var(--color-accent-blue-bg)', color: 'var(--color-primary)' }}>
+              <Camera size={11} />
+            </div>
+            <span>Evidence: <strong>Before & After Photos Verified</strong></span>
+          </div>
         )}
       </div>
 
-      <div className="job-card-footer">
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <GatePassBadge gatePassId={job.gatePassId} />
-          <div className="job-meta-item" title="Due Deadline">
-            <Clock size={12} style={{ color: 'var(--color-warning)' }} />
-            <span>Due: {new Date(job.deadline).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-          </div>
+      {/* Card Action Link with Animated Arrow (Agency X Signature) */}
+      <div className="agency-card-action">
+        <div className="agency-text-link">
+          <span>{job.status === 'ASSIGNED' ? 'Commence Work Order' : 'Review Service Details'}</span>
+          <ArrowRight size={15} />
         </div>
 
-        <div style={{ color: 'var(--color-primary)', display: 'flex', alignItems: 'center', fontSize: 'var(--font-size-xs)', fontWeight: 600 }}>
-          <span>Details</span>
-          <ChevronRight size={14} />
-        </div>
+        <button 
+          type="button" 
+          className="agency-action-pill"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onNavigateAction) {
+              onNavigateAction(job);
+            } else if (job.status === 'ASSIGNED') {
+              navigate(`/jobs/${job.id}/start-work`);
+            } else {
+              navigate(`/jobs/${job.id}`);
+            }
+          }}
+          title="Open Job or Start"
+        >
+          <span>{job.status === 'ASSIGNED' ? 'Start' : 'Open'}</span>
+          <ArrowRight size={13} />
+        </button>
       </div>
     </div>
   );

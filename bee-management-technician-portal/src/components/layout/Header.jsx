@@ -1,149 +1,220 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Bell, Server, CheckCircle2, ChevronRight, User } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Bell, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useNotifications } from '../../context/NotificationContext';
 
-export default function Header({ onMenuToggle }) {
-  const { user, backendOnline } = useAuth();
-  const { unreadCount } = useNotifications();
-  const location = useLocation();
+export default function Header({ onLogoutClick }) {
+  const { user } = useAuth();
+  const { theme, toggleTheme, isDark } = useTheme ? useTheme() : { isDark: false };
+  const { unreadCount } = useNotifications ? useNotifications() : { unreadCount: 2 };
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Helper to construct dynamic breadcrumbs
-  const getBreadcrumbs = () => {
-    const path = location.pathname;
-    if (path === '/') return [{ label: 'Dashboard', path: '/' }];
-    if (path === '/jobs') return [{ label: 'Dashboard', path: '/' }, { label: 'My Jobs', path: '/jobs' }];
-    if (path.startsWith('/jobs/')) {
-      const parts = path.split('/');
-      const jobId = parts[2];
-      const subAction = parts[3];
+  const userInitials = user?.name
+    ? user.name
+        .split(' ')
+        .map(n => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'RK';
 
-      const crumbs = [
-        { label: 'Dashboard', path: '/' },
-        { label: 'My Jobs', path: '/jobs' },
-        { label: jobId, path: `/jobs/${jobId}` }
-      ];
+  const displayName = user?.name || 'Raju Kumar';
 
-      if (subAction === 'start-work') crumbs.push({ label: 'Start Work & Inspection', path });
-      if (subAction === 'work-updates') crumbs.push({ label: 'Work Updates', path });
-      if (subAction === 'hold') crumbs.push({ label: 'Report Issue / Hold', path });
-      if (subAction === 'message-supervisor') crumbs.push({ label: 'Message Supervisor', path });
-      if (subAction === 'complete') crumbs.push({ label: 'Complete Job', path });
-      if (subAction === 'verification') crumbs.push({ label: 'Verification Status', path });
-
-      return crumbs;
-    }
-    if (path === '/notifications') return [{ label: 'Dashboard', path: '/' }, { label: 'Notifications', path: '/notifications' }];
-    if (path === '/history') return [{ label: 'Dashboard', path: '/' }, { label: 'Job History', path: '/history' }];
-    if (path === '/profile') return [{ label: 'Dashboard', path: '/' }, { label: 'My Profile', path: '/profile' }];
-
-    return [{ label: 'Dashboard', path: '/' }];
+  const getBreadcrumbTitle = () => {
+    if (location.pathname === '/jobs') return 'Jobs';
+    if (location.pathname === '/history') return 'Job History';
+    if (location.pathname === '/notifications') return 'Notifications';
+    if (location.pathname === '/profile') return 'My Profile';
+    if (location.pathname.startsWith('/jobs/')) return 'Job Details';
+    return 'Dashboard';
   };
 
-  const breadcrumbs = getBreadcrumbs();
-
   return (
-    <header className="app-header">
-      <div className="header-left">
-        <button 
-          className="header-action-btn menu-toggle-btn"
-          onClick={onMenuToggle}
-          aria-label="Toggle navigation menu"
+    <header style={{
+      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+      color: isDark ? '#F8FAFC' : '#0F172A',
+      height: '62px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: '0 32px',
+      borderBottom: `1px solid ${isDark ? '#1E293B' : '#E2E8F0'}`,
+      position: 'sticky',
+      top: 0,
+      zIndex: 40,
+      boxSizing: 'border-box',
+      transition: 'background-color 0.2s ease, border-color 0.2s ease'
+    }}>
+      {/* Left: Breadcrumbs */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span 
+          onClick={() => navigate('/')}
+          style={{
+            fontSize: '0.85rem',
+            color: isDark ? '#94A3B8' : '#64748B',
+            fontWeight: 500,
+            cursor: 'pointer'
+          }}
         >
-          <Menu size={18} />
-        </button>
-
-        <nav className="header-breadcrumbs" aria-label="Breadcrumb">
-          {breadcrumbs.map((crumb, idx) => (
-            <React.Fragment key={crumb.path + idx}>
-              {idx > 0 && <ChevronRight size={12} />}
-              {idx === breadcrumbs.length - 1 ? (
-                <span className="current">{crumb.label}</span>
-              ) : (
-                <Link to={crumb.path}>{crumb.label}</Link>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
+          BEE Technician Portal
+        </span>
+        <span style={{
+          fontSize: '0.85rem',
+          color: isDark ? '#64748B' : '#94A3B8',
+          margin: '0 2px'
+        }}>
+          /
+        </span>
+        <span style={{
+          fontSize: '0.88rem',
+          color: isDark ? '#F8FAFC' : '#0F172A',
+          fontWeight: 800
+        }}>
+          {getBreadcrumbTitle()}
+        </span>
       </div>
 
-      <div className="header-right">
-        {/* Backend Synchronization Indicator */}
-        <div 
-          className={`backend-indicator-badge ${backendOnline ? 'connected' : 'mock'}`}
-          title={backendOnline ? 'Connected to Zivion/Bee Backend' : 'Running with local development synchronization'}
-        >
-          {backendOnline ? (
-            <>
-              <CheckCircle2 size={12} />
-              <span>Backend Synced</span>
-            </>
-          ) : (
-            <>
-              <Server size={12} />
-              <span>Dev Sync Mode</span>
-            </>
-          )}
-        </div>
-
-        {/* Notifications Icon with unread badge */}
-        <button 
-          className="header-action-btn"
+      {/* Right Controls: Notifications Bell, Dark Mode Toggle, User Profile Pill */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        
+        {/* 1. Notification Bell Button with Red Unread Badge */}
+        <button
+          type="button"
           onClick={() => navigate('/notifications')}
+          title={`Notifications (${unreadCount || 2} unread)`}
           aria-label="View notifications"
-          title={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
-          style={{ position: 'relative' }}
+          style={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '38px',
+            height: '38px',
+            borderRadius: '10px',
+            backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
+            border: `1px solid ${isDark ? 'rgba(245, 158, 11, 0.3)' : '#FEF3C7'}`,
+            color: '#D97706',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.transform = 'scale(1.05)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.transform = 'none';
+          }}
         >
-          <Bell size={18} />
-          {unreadCount > 0 && (
-            <span 
-              style={{
-                position: 'absolute',
-                top: '-4px',
-                right: '-4px',
-                backgroundColor: 'var(--color-error)',
-                color: '#fff',
-                fontSize: '0.65rem',
-                fontWeight: 700,
-                minWidth: '16px',
-                height: '16px',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0 4px',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
-              }}
-            >
-              {unreadCount}
-            </span>
-          )}
+          <Bell size={17} color="#D97706" />
+          {/* Red unread count badge */}
+          <span style={{
+            position: 'absolute',
+            bottom: '-4px',
+            fontSize: '0.65rem',
+            fontWeight: 800,
+            color: '#DC2626',
+            lineHeight: 1
+          }}>
+            {unreadCount || 2}
+          </span>
         </button>
 
-        {/* Profile Icon / Menu */}
-        <div 
-          className="header-user-menu" 
-          onClick={() => navigate('/profile')} 
-          title="My Profile & Settings"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate('/profile'); }}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+        {/* 2. Dark Mode / Contrast Toggle Button */}
+        {toggleTheme && (
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '38px',
+              height: '38px',
+              borderRadius: '10px',
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              border: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
+              color: isDark ? '#FBBF24' : '#0F172A',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = '#2563EB';
+              e.currentTarget.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = isDark ? '#334155' : '#E2E8F0';
+              e.currentTarget.style.transform = 'none';
+            }}
+          >
+            {isDark ? (
+              <Sun size={17} color="#FBBF24" />
+            ) : (
+              /* Half moon / contrast icon matching mockup */
+              <div style={{
+                width: '16px',
+                height: '16px',
+                borderRadius: '50%',
+                border: '1.5px solid #0F172A',
+                background: 'linear-gradient(90deg, #0F172A 50%, transparent 50%)',
+                boxSizing: 'border-box'
+              }} />
+            )}
+          </button>
+        )}
+
+        {/* 3. User Profile Pill Button */}
+        <div
+          onClick={() => navigate('/profile')}
+          title="My Profile"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+            border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
+            borderRadius: '24px',
+            padding: '4px 14px 4px 5px',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = '#2563EB';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = isDark ? '#334155' : '#E2E8F0';
+          }}
         >
-          <div className="user-avatar" style={{ width: 30, height: 30, fontSize: '0.72rem' }}>
-            {user?.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'TC'}
+          {/* Avatar Circle with initials */}
+          <div style={{
+            width: '26px',
+            height: '26px',
+            borderRadius: '50%',
+            backgroundColor: '#2563EB',
+            color: '#FFFFFF',
+            fontSize: '0.72rem',
+            fontWeight: 800,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            {userInitials}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-text-primary)', lineHeight: 1.2 }}>
-              {user?.name?.split(' ')[0] || 'Technician'}
-            </span>
-            <span style={{ fontSize: '0.65rem', color: 'var(--color-text-secondary)', lineHeight: 1 }}>
-              Profile
-            </span>
-          </div>
+
+          {/* User Name */}
+          <span style={{
+            fontSize: '0.84rem',
+            fontWeight: 700,
+            color: isDark ? '#F8FAFC' : '#0F172A'
+          }}>
+            {displayName}
+          </span>
         </div>
+
       </div>
     </header>
   );

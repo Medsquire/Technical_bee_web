@@ -37,15 +37,10 @@ export default function AppRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="jobs" element={<MyJobs />} />
         <Route path="jobs/:id" element={<JobDetails />} />
-        <Route path="jobs/:id/start-work" element={<StartWork />} />
-        <Route path="jobs/:id/work-updates" element={<WorkUpdates />} />
-        <Route path="jobs/:id/hold" element={<PutOnHold />} />
-        <Route path="jobs/:id/message-supervisor" element={<MessageSupervisor />} />
-        <Route path="jobs/:id/complete" element={<CompleteJob />} />
-        <Route path="jobs/:id/verification" element={<VerificationStatus />} />
+        <Route path="jobs/:id/*" element={<JobDetails />} />
+        <Route path="history" element={<JobHistory />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="profile" element={<Profile />} />
-        <Route path="history" element={<JobHistory />} />
       </Route>
 
       {/* 404 Route */}

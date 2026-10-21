@@ -1,29 +1,58 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Shield, Eye, EyeOff, Phone, Lock, AlertCircle, CheckCircle } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  AlertCircle,
+  Droplet,
+  Zap,
+  Wrench,
+  Plug,
+  UserCheck
+} from 'lucide-react';
+import { ROLE_ACCOUNTS } from '../services/authService';
 
 export default function Login() {
-  const [phone, setPhone] = useState('+1-555-0142');
+  const [email, setEmail] = useState('admin@beeproperty.com');
   const [password, setPassword] = useState('password123');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [keepActive, setKeepActive] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [selectedRoleKey, setSelectedRoleKey] = useState('ADMIN');
 
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  // Role shortcut presets for quick testing across all worker roles
+  const rolePresets = [
+    { key: 'ADMIN', label: 'Admin', email: 'admin@beeproperty.com', icon: UserCheck, color: '#2563EB' },
+    { key: 'PLUMBER', label: 'Plumber', email: 'plumber@beeproperty.com', icon: Wrench, color: '#059669' },
+    { key: 'WATER_WORKER', label: 'Water', email: 'water.worker@bee.community', icon: Droplet, color: '#0284C7' },
+    { key: 'ELECTRICITY_WORKER', label: 'Electricity', email: 'power.worker@bee.community', icon: Zap, color: '#D97706' },
+    { key: 'ELECTRICIAN', label: 'Electrician', email: 'electrician@bee.community', icon: Plug, color: '#7C3AED' }
+  ];
+
+  const handleSelectPreset = (preset) => {
+    setEmail(preset.email);
+    setPassword('password123');
+    setSelectedRoleKey(preset.key);
+    setError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (!phone.trim()) {
-      setError('Please enter your registered technician phone number.');
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Please enter your agency email address.');
       return;
     }
-
     if (!password) {
       setError('Please enter your password.');
       return;
@@ -31,10 +60,10 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      await login(phone, password, rememberMe);
+      await login(cleanEmail, password, keepActive);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      setError(err.message || 'Login failed. Please verify your email and password.');
     } finally {
       setSubmitting(false);
     }
@@ -43,209 +72,471 @@ export default function Login() {
   return (
     <div style={{
       minHeight: '100vh',
+      width: '100%',
+      position: 'relative',
+      backgroundImage: `url('/images/luxury_community_bg.jpg')`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
       display: 'flex',
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'var(--color-bg-main)',
-      padding: 'var(--space-4)'
+      justifyContent: 'space-between',
+      overflow: 'hidden',
+      fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
+      {/* Cinematic Gradient Overlay: Subtle on left, deep rich royal blue vignette on right */}
       <div style={{
-        width: '100%',
-        maxWidth: '420px',
-        background: 'var(--color-bg-card)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        boxShadow: 'var(--shadow-md)',
-        padding: 'var(--space-6)',
+        position: 'absolute',
+        inset: 0,
+        background: 'linear-gradient(90deg, rgba(3, 10, 30, 0.45) 0%, rgba(6, 18, 55, 0.6) 35%, rgba(10, 32, 95, 0.88) 65%, #08216B 100%)',
+        pointerEvents: 'none'
+      }} />
+
+      {/* Main Container */}
+      <div style={{
         position: 'relative',
-        overflow: 'hidden'
+        zIndex: 10,
+        width: '100%',
+        maxWidth: '1360px',
+        margin: '0 auto',
+        padding: '40px 48px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '40px',
+        minHeight: '100vh',
+        boxSizing: 'border-box'
       }}>
-        {/* Accent top stripe */}
+
+        {/* ========================================================= */}
+        {/* LEFT COLUMN: BEE Agency Branding & Hero Headline          */}
+        {/* ========================================================= */}
         <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '4px',
-          background: 'linear-gradient(90deg, var(--color-primary), var(--color-secondary))'
-        }} />
-
-        {/* Branding */}
-        <div style={{ textAlign: 'center', marginBottom: 'var(--space-5)' }}>
-          <div style={{
-            width: 48,
-            height: 48,
-            background: 'linear-gradient(135deg, var(--color-primary), var(--color-secondary))',
-            color: '#fff',
-            borderRadius: 'var(--radius-md)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 'var(--space-3)',
-            boxShadow: '0 4px 10px rgba(37, 99, 235, 0.3)'
-          }}>
-            <Shield size={28} />
-          </div>
-          <h1 style={{ fontSize: 'var(--font-size-xl)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-            BEE Management
-          </h1>
-          <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-primary)', fontWeight: 600 }}>
-            Technician Portal
-          </p>
-          <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-            Sign in to access assigned work orders, gate passes, and supervisor updates.
-          </p>
-        </div>
-
-        {error && (
-          <div style={{
-            background: 'var(--color-error-bg)',
-            border: '1px solid var(--color-error-border)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '10px 12px',
-            marginBottom: 'var(--space-4)',
-            display: 'flex',
-            gap: '8px',
-            alignItems: 'center',
-            color: 'var(--color-error-text)',
-            fontSize: 'var(--font-size-xs)'
-          }}>
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="tech-phone">Registered Phone Number</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="tech-phone"
-                type="tel"
-                placeholder="e.g. +1-555-0142"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                style={{ paddingLeft: '34px' }}
-                autoComplete="tel"
-                required
-              />
-              <Phone 
-                size={16} 
-                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} 
-              />
-            </div>
-            <span className="form-hint">Log in with your phone registered in the agency portal</span>
-          </div>
-
-          <div className="form-group">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor="tech-password">Password</label>
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(true)}
-                style={{ background: 'none', border: 'none', color: 'var(--color-primary)', fontSize: '0.72rem', padding: 0 }}
-              >
-                Forgot Password?
-              </button>
-            </div>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="tech-password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter account password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={{ paddingLeft: '34px', paddingRight: '36px' }}
-                autoComplete="current-password"
-                required
-              />
-              <Lock 
-                size={16} 
-                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} 
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '8px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--color-text-muted)',
-                  padding: '4px'
-                }}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-xs)', cursor: 'pointer', margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                style={{ width: 'auto' }}
-              />
-              <span>Remember me</span>
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{ width: '100%', padding: '0.65rem' }}
-            disabled={submitting}
-          >
-            {submitting ? 'Verifying Credentials...' : 'Sign In to Portal'}
-          </button>
-        </form>
-
-        {/* Demo Technician Account Credentials Notice */}
-        <div style={{
-          marginTop: 'var(--space-5)',
-          padding: '10px 12px',
-          background: 'var(--color-bg-surface)',
-          borderRadius: 'var(--radius-sm)',
-          border: '1px solid var(--color-border)',
-          fontSize: '0.72rem',
-          color: 'var(--color-text-secondary)'
+          flex: '1 1 500px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          gap: '32px',
+          padding: '20px 0'
         }}>
-          <div style={{ fontWeight: 600, color: 'var(--color-primary)', marginBottom: '2px' }}>
-            Technician Test Credentials:
-          </div>
-          <div>Phone: <code>+1-555-0142</code></div>
-          <div>Password: <code>password123</code></div>
-        </div>
-      </div>
-
-      {/* Forgot Password Modal */}
-      {showForgotModal && (
-        <div className="modal-backdrop" onClick={() => setShowForgotModal(false)}>
-          <div className="modal-content" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 className="modal-title">Password Reset Assistance</h3>
+          {/* Top Brand Logo */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Blue 'B' Logo Box */}
+            <div style={{
+              width: '46px',
+              height: '46px',
+              borderRadius: '12px',
+              backgroundColor: '#2563EB',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 16px rgba(37, 99, 235, 0.45)',
+              flexShrink: 0
+            }}>
+              <span style={{
+                fontSize: '1.5rem',
+                fontWeight: 900,
+                color: '#FFFFFF',
+                lineHeight: 1,
+                fontFamily: 'sans-serif'
+              }}>
+                B
+              </span>
             </div>
-            <div className="modal-body">
-              <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                Technician passwords are secure credentials managed by your dispatch agency administrator.
-              </p>
-              <div style={{ marginTop: '12px', padding: '10px', background: 'var(--color-bg-surface)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--font-size-xs)' }}>
-                Please contact the <strong>BEE Agency Operations Helpdesk</strong> at <strong>helpdesk@zivion.com</strong> or your supervisor to receive a password reset PIN.
+
+            {/* Brand Titles */}
+            <div>
+              <div style={{
+                fontSize: '1.25rem',
+                fontWeight: 800,
+                color: '#FFFFFF',
+                letterSpacing: '-0.01em',
+                lineHeight: 1.2
+              }}>
+                BEE TECHNICIAN PORTAL
+              </div>
+              <div style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                color: 'rgba(255, 255, 255, 0.75)',
+                letterSpacing: '0.09em',
+                textTransform: 'uppercase',
+                marginTop: '3px'
+              }}>
+                BEE PROPERTY MANAGEMENT
               </div>
             </div>
-            <div className="modal-footer">
-              <button type="button" className="btn-primary btn-sm" onClick={() => setShowForgotModal(false)}>
-                Understood
-              </button>
-            </div>
+          </div>
+
+          {/* Big Hero Heading */}
+          <div>
+            <h1 style={{
+              fontSize: 'clamp(2.3rem, 3.8vw, 3.2rem)',
+              fontWeight: 800,
+              color: '#FFFFFF',
+              lineHeight: 1.18,
+              letterSpacing: '-0.025em',
+              maxWidth: '520px',
+              margin: 0,
+              textShadow: '0 2px 14px rgba(0, 0, 0, 0.4)'
+            }}>
+              Run every community, society and tower from one place.
+            </h1>
           </div>
         </div>
-      )}
+
+        {/* ========================================================= */}
+        {/* RIGHT COLUMN: Floating White Sign-In Card                 */}
+        {/* ========================================================= */}
+        <div style={{
+          flex: '0 1 430px',
+          width: '100%',
+          maxWidth: '430px'
+        }}>
+          <div style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: '24px',
+            boxShadow: '0 25px 60px rgba(0, 8, 35, 0.4), 0 0 1px rgba(0, 0, 0, 0.1)',
+            padding: '42px 34px',
+            boxSizing: 'border-box'
+          }}>
+            {/* Header: Sign in */}
+            <h2 style={{
+              fontSize: '1.75rem',
+              fontWeight: 800,
+              color: '#0F172A',
+              margin: '0 0 6px 0',
+              letterSpacing: '-0.02em'
+            }}>
+              Sign in
+            </h2>
+            <p style={{
+              fontSize: '0.88rem',
+              color: '#64748B',
+              margin: '0 0 24px 0',
+              fontWeight: 500
+            }}>
+              Use your agency email and password.
+            </p>
+
+            {/* Error Message */}
+            {error && (
+              <div style={{
+                backgroundColor: '#FEF2F2',
+                border: '1px solid #FECACA',
+                borderRadius: '10px',
+                padding: '10px 14px',
+                marginBottom: '18px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: '#DC2626',
+                fontSize: '0.82rem'
+              }}>
+                <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+
+              {/* 1. Email Address Field */}
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  color: '#334155',
+                  marginBottom: '6px'
+                }}>
+                  Email address
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="text"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setError('');
+                    }}
+                    placeholder="admin@beeproperty.com"
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px 12px 42px',
+                      borderRadius: '12px',
+                      border: '1.5px solid #E2E8F0',
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      outline: 'none',
+                      backgroundColor: '#FFFFFF',
+                      color: '#0F172A',
+                      boxSizing: 'border-box',
+                      transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = '#2563EB';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = '#E2E8F0';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                    required
+                  />
+                  <Mail
+                    size={17}
+                    style={{
+                      position: 'absolute',
+                      left: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#94A3B8'
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* 2. Password Field */}
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  color: '#334155',
+                  marginBottom: '6px'
+                }}>
+                  Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError('');
+                    }}
+                    placeholder="••••••••••"
+                    style={{
+                      width: '100%',
+                      padding: '12px 42px 12px 42px',
+                      borderRadius: '12px',
+                      border: '1.5px solid #E2E8F0',
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      outline: 'none',
+                      backgroundColor: '#FFFFFF',
+                      color: '#0F172A',
+                      boxSizing: 'border-box',
+                      transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = '#2563EB';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = '#E2E8F0';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                    required
+                  />
+                  <Lock
+                    size={17}
+                    style={{
+                      position: 'absolute',
+                      left: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#94A3B8'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(prev => !prev)}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: '#94A3B8',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      display: 'flex',
+                      alignItems: 'center'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
+              {/* 3. Keep Session Active Checkbox */}
+              <div style={{ display: 'flex', alignItems: 'center', marginTop: '-2px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '9px',
+                  fontSize: '0.84rem',
+                  color: '#334155',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  userSelect: 'none'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={keepActive}
+                    onChange={(e) => setKeepActive(e.target.checked)}
+                    style={{
+                      width: '17px',
+                      height: '17px',
+                      borderRadius: '4px',
+                      accentColor: '#2563EB',
+                      cursor: 'pointer'
+                    }}
+                  />
+                  <span>Keep session active</span>
+                </label>
+              </div>
+
+              {/* 4. Sign in Button */}
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{
+                  marginTop: '4px',
+                  padding: '13px 0',
+                  backgroundColor: '#2563EB',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '12px',
+                  fontSize: '0.94rem',
+                  fontWeight: 700,
+                  cursor: submitting ? 'wait' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+                  transition: 'all 0.15s ease'
+                }}
+                onMouseEnter={(e) => {
+                  if (!submitting) {
+                    e.currentTarget.style.backgroundColor = '#1D4ED8';
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!submitting) {
+                    e.currentTarget.style.backgroundColor = '#2563EB';
+                    e.currentTarget.style.transform = 'none';
+                  }
+                }}
+              >
+                <span>{submitting ? 'Signing in...' : 'Sign in \u2192'}</span>
+              </button>
+
+              {/* 5. Bottom Links: Forgot password? & Sign in with OTP */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingTop: '4px'
+              }}>
+                <button
+                  type="button"
+                  onClick={() => alert('Password reset link sent to registered email.')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: '#2563EB',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                  onMouseEnter={(e) => e.target.style.textDecoration = 'underline'}
+                  onMouseLeave={(e) => e.target.style.textDecoration = 'none'}
+                >
+                  Forgot password?
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const otp = prompt('Enter the 6-digit OTP sent to your phone:');
+                    if (otp) {
+                      login('admin@beeproperty.com', 'password123');
+                      navigate('/');
+                    }
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: '#2563EB',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                  onMouseEnter={(e) => e.target.style.textDecoration = 'underline'}
+                  onMouseLeave={(e) => e.target.style.textDecoration = 'none'}
+                >
+                  Sign in with OTP
+                </button>
+              </div>
+
+            </form>
+
+            {/* Quick Role Tester Pills for Developer/Worker Testing */}
+            <div style={{
+              marginTop: '22px',
+              paddingTop: '16px',
+              borderTop: '1px solid #F1F5F9',
+              textAlign: 'center'
+            }}>
+              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, marginBottom: '8px' }}>
+                Quick switch role for testing:
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                {rolePresets.map(preset => {
+                  const Icon = preset.icon;
+                  const isSelected = selectedRoleKey === preset.key;
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset)}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '16px',
+                        border: `1px solid ${isSelected ? '#2563EB' : '#E2E8F0'}`,
+                        backgroundColor: isSelected ? '#EFF6FF' : '#F8FAFC',
+                        color: isSelected ? '#2563EB' : '#475569',
+                        fontSize: '0.72rem',
+                        fontWeight: isSelected ? 800 : 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      <Icon size={12} color={preset.color} />
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }
