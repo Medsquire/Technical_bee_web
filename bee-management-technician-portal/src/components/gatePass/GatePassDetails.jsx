@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ShieldCheck, 
-  ShieldAlert, 
-  ShieldX, 
-  ShieldQuestion, 
-  Eye, 
-  Download, 
-  MessageSquare, 
-  Clock, 
-  AlertTriangle 
+import {
+  ShieldCheck,
+  ShieldAlert,
+  ShieldX,
+  ShieldQuestion,
+  Eye,
+  Download,
+  MessageSquare,
+  Clock,
+  AlertTriangle
 } from 'lucide-react';
 import GatePassBadge from '../common/GatePassBadge';
 import GatePassModal from './GatePassModal';
@@ -78,10 +78,10 @@ export default function GatePassDetails({ gatePassId, jobId }) {
               No gate pass has been attached to this job allocation. If this property requires security clearance to enter, contact your supervisor.
             </p>
           </div>
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="btn-secondary btn-sm"
-            onClick={() => navigate(`/jobs/${jobId}/message-supervisor`)}
+            onClick={() => navigate(`/Works/${jobId}/message-supervisor`)}
           >
             <MessageSquare size={14} />
             <span>Contact Supervisor</span>
@@ -96,9 +96,9 @@ export default function GatePassDetails({ gatePassId, jobId }) {
   const isValid = passData.status === 'VALID' || passData.status === 'AVAILABLE';
 
   return (
-    <div 
-      className="card gatepass-box" 
-      style={{ 
+    <div
+      className="card gatepass-box"
+      style={{
         marginBottom: 'var(--space-4)',
         borderColor: isExpired ? 'var(--color-warning-border)' : isRevoked ? 'var(--color-error-border)' : 'var(--color-border)'
       }}
@@ -143,7 +143,7 @@ export default function GatePassDetails({ gatePassId, jobId }) {
             type="button"
             className="btn-outline btn-sm"
             style={{ fontSize: '0.72rem', padding: '2px 8px' }}
-            onClick={() => navigate(`/jobs/${jobId}/message-supervisor`)}
+            onClick={() => navigate(`/Works/${jobId}/message-supervisor`)}
           >
             <MessageSquare size={12} />
             <span>Message Supervisor</span>

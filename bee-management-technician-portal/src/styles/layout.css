@@ -441,7 +441,8 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: var(--mobile-nav-height);
+  height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background-color: var(--color-bg-card);
   border-top: 1px solid var(--color-border);
   z-index: 50;
@@ -464,7 +465,10 @@
   color: var(--color-text-secondary);
   font-size: 0.72rem;
   font-weight: var(--font-weight-medium);
-  padding: 6px 14px;
+  padding: 6px 8px;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
   border-radius: var(--radius-xs);
   position: relative;
   transition: color var(--transition-fast);
@@ -498,29 +502,16 @@
 /* Responsive Breakpoints */
 @media (max-width: 900px) {
   .app-sidebar {
-    transform: translateX(-100%);
-  }
-
-  .app-sidebar.open {
-    transform: translateX(0);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .app-sidebar-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.5);
-    z-index: 39;
-    backdrop-filter: blur(2px);
+    display: none !important;
   }
 
   .app-main {
     margin-left: 0;
-    padding-bottom: calc(var(--mobile-nav-height) + var(--space-4));
+    padding-bottom: 0;
   }
 
-  .app-header {
-    padding: 0 var(--space-4);
+  .app-content {
+    padding: 18px 20px calc(20px + var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .page-content {
@@ -535,15 +526,73 @@
     display: inline-flex;
   }
 
-  .header-breadcrumbs {
+}
+
+@media (max-width: 600px) {
+  .app-topbar {
+    height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 14px 0 !important;
+    gap: 8px;
+  }
+
+  .topbar-breadcrumbs {
+    min-width: 0;
+  }
+
+  .topbar-brand-label,
+  .topbar-separator {
     display: none;
   }
 
-  .header-mobile-brand {
-    display: inline-flex;
+  .topbar-page-title {
+    font-size: 0.95rem !important;
+    white-space: nowrap;
   }
 
-  .header-user-info {
-    display: none !important;
+  .topbar-actions {
+    gap: 7px !important;
+  }
+
+  .topbar-profile {
+    padding: 4px !important;
+  }
+
+  .topbar-user-name {
+    display: none;
+  }
+
+  .app-content {
+    padding: 14px 12px calc(18px + var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .mobile-nav-bar {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background-color: color-mix(in srgb, var(--color-bg-card) 92%, transparent);
+  }
+
+  .mobile-nav-link {
+    font-size: 0.68rem;
+  }
+
+  .mobile-nav-link svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .page-content {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobile-nav-link {
+    font-size: 0.62rem;
+  }
+
+  .app-content {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
   }
 }

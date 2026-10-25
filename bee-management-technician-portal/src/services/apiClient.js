@@ -28,10 +28,32 @@ class ApiClient {
       const userStr = localStorage.getItem('bee_tech_user');
       if (!userStr) return null;
       const parsed = JSON.parse(userStr);
+      if (parsed?.role === 'ADMIN') {
+        this.clearSession();
+        return null;
+      }
       if (parsed && (!parsed.role || parsed.role === 'MAINTENANCE_TECHNICIAN' || parsed.role === 'TECHNICIAN' || parsed.role === 'GENERAL')) {
-        parsed.role = parsed.name?.toLowerCase().includes('raju') ? 'PLUMBER' : 'WATER_WORKER';
-        if (!parsed.roleTitle) parsed.roleTitle = parsed.role === 'PLUMBER' ? 'Plumber' : 'Water Worker';
-        if (!parsed.roleCategory) parsed.roleCategory = parsed.role === 'PLUMBER' ? 'Plumbing' : 'Water Supply';
+        const category = `${parsed.roleCategory || ''} ${parsed.roleTitle || ''}`.toLowerCase();
+        if (category.includes('plumb')) parsed.role = 'PLUMBER';
+        else if (category.includes('electrician') || category.includes('electrical')) parsed.role = 'ELECTRICIAN';
+        else if (category.includes('electricity') || category.includes('power')) parsed.role = 'ELECTRICITY_WORKER';
+        else if (category.includes('water')) parsed.role = 'WATER_WORKER';
+        else {
+          this.clearSession();
+          return null;
+        }
+        parsed.roleTitle = {
+          PLUMBER: 'Plumber',
+          ELECTRICIAN: 'Electrician',
+          ELECTRICITY_WORKER: 'Electricity Worker',
+          WATER_WORKER: 'Water Worker'
+        }[parsed.role];
+        parsed.roleCategory = {
+          PLUMBER: 'Plumbing',
+          ELECTRICIAN: 'Electrical',
+          ELECTRICITY_WORKER: 'Electricity',
+          WATER_WORKER: 'Water Supply'
+        }[parsed.role];
         localStorage.setItem('bee_tech_user', JSON.stringify(parsed));
       }
       return parsed;
@@ -60,8 +82,10 @@ class ApiClient {
       const timeoutId = setTimeout(() => controller.abort(), 2000);
       const res = await fetch(`${this.baseURL}/health`, { credentials: 'omit', signal: controller.signal });
       clearTimeout(timeoutId);
-      this.backendAvailable = res.ok;
-      return res.ok;
+      const contentType = res.headers.get('content-type') || '';
+      const isApiResponse = res.ok && !contentType.includes('text/html');
+      this.backendAvailable = isApiResponse;
+      return isApiResponse;
     } catch (err) {
       this.backendAvailable = false;
       return false;

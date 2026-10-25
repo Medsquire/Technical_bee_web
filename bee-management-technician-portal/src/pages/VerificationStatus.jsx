@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { 
-  ShieldCheck, 
-  ShieldAlert, 
-  Clock, 
-  ArrowLeft, 
-  FileCheck, 
-  MessageSquare, 
-  RotateCcw, 
-  CheckCircle2, 
-  AlertTriangle 
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Clock,
+  ArrowLeft,
+  FileCheck,
+  MessageSquare,
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle
 } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import LoadingState from '../components/common/LoadingState';
 import StatusBadge from '../components/common/StatusBadge';
 import BeforeAfterComparison from '../components/jobs/BeforeAfterComparison';
@@ -30,7 +30,7 @@ export default function VerificationStatus() {
     async function loadJob() {
       try {
         setLoading(true);
-        const data = await jobService.getJobById(id);
+        const data = await Workservice.getJobById(id);
         setJob(data);
       } catch (err) {
         setError(err.message || 'Job not found');
@@ -63,10 +63,10 @@ export default function VerificationStatus() {
           <h1>Verification Status</h1>
           <p>Supervisory and resident quality verification record for <strong>{job.id}</strong>.</p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -131,9 +131,9 @@ export default function VerificationStatus() {
 
           <div className="detail-item">
             <span className="detail-label">Quality Outcome</span>
-            <span className="detail-value" style={{ 
-              fontWeight: 700, 
-              color: isVerified ? 'var(--color-success)' : isRework ? 'var(--color-error)' : 'var(--color-warning)' 
+            <span className="detail-value" style={{
+              fontWeight: 700,
+              color: isVerified ? 'var(--color-success)' : isRework ? 'var(--color-error)' : 'var(--color-warning)'
             }}>
               {isVerified ? 'APPROVED & VERIFIED' : isRework ? 'CORRECTIONS REQUIRED' : 'AWAITING INSPECTION'}
             </span>
@@ -148,11 +148,11 @@ export default function VerificationStatus() {
           padding: '14px',
           marginBottom: 'var(--space-4)'
         }}>
-          <div style={{ 
-            fontSize: 'var(--font-size-xs)', 
-            fontWeight: 600, 
-            color: isVerified ? 'var(--color-success-text)' : isRework ? 'var(--color-error-text)' : 'var(--color-primary)', 
-            marginBottom: '4px' 
+          <div style={{
+            fontSize: 'var(--font-size-xs)',
+            fontWeight: 600,
+            color: isVerified ? 'var(--color-success-text)' : isRework ? 'var(--color-error-text)' : 'var(--color-primary)',
+            marginBottom: '4px'
           }}>
             Verifier Remarks:
           </div>
@@ -181,7 +181,7 @@ export default function VerificationStatus() {
               <button
                 type="button"
                 className="btn-primary btn-sm"
-                onClick={() => navigate(`/jobs/${id}/complete?rework=true`)}
+                onClick={() => navigate(`/Works/${id}/complete?rework=true`)}
               >
                 <RotateCcw size={14} />
                 <span>Open Form to Address Corrections & Resubmit</span>
@@ -195,7 +195,7 @@ export default function VerificationStatus() {
           <button
             type="button"
             className="btn-outline btn-sm"
-            onClick={() => navigate(`/jobs/${id}/message-supervisor`)}
+            onClick={() => navigate(`/Works/${id}/message-supervisor`)}
           >
             <MessageSquare size={14} />
             <span>Message Supervisor</span>
@@ -204,7 +204,7 @@ export default function VerificationStatus() {
           <button
             type="button"
             className="btn-secondary btn-sm"
-            onClick={() => navigate(`/jobs/${id}`)}
+            onClick={() => navigate(`/Works/${id}`)}
           >
             <span>Return to Job Details</span>
           </button>

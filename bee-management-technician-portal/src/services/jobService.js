@@ -1,16 +1,14 @@
 // Job Service
 // Handles assigned complaints, role authorization, status updates, and persistence
 
-import { MOCK_JOBS } from '../data/mockJobs';
+import { MOCK_Works } from '../data/mockJobs';
 import { api, isMockEnabled } from './apiClient';
 
-const STORAGE_KEY = 'bee_tech_assigned_jobs_v2';
+const STORAGE_KEY = 'bee_tech_assigned_Works_v8';
+const TECHNICIAN_ROLES = new Set(['WATER_WORKER', 'ELECTRICITY_WORKER', 'PLUMBER', 'ELECTRICIAN']);
 
 export function isJobAuthorizedForRole(job, role) {
-  if (!role || role === 'ADMIN') return true;
-  if (role === 'MAINTENANCE_TECHNICIAN' || role === 'TECHNICIAN' || role === 'GENERAL') {
-    return isJobAuthorizedForRole(job, 'PLUMBER') || isJobAuthorizedForRole(job, 'WATER_WORKER');
-  }
+  if (!role || !TECHNICIAN_ROLES.has(role)) return false;
   if (job.role === role) return true;
   if (role === 'WATER_WORKER' && (job.serviceCategory === 'Water Supply' || job.serviceCategory === 'Water' || job.id.startsWith('JOB-W'))) return true;
   if (role === 'ELECTRICITY_WORKER' && (job.serviceCategory === 'Electricity' || job.serviceCategory === 'Power Supply' || (job.id.startsWith('JOB-E') && !job.id.startsWith('JOB-EL')))) return true;
@@ -19,7 +17,17 @@ export function isJobAuthorizedForRole(job, role) {
   return false;
 }
 
-function loadStoredJobs() {
+function assertTechnicianCanAccessJob(job) {
+  const role = api.getUser()?.role;
+  if (!role || !TECHNICIAN_ROLES.has(role)) {
+    throw new Error('Your account must have one assigned technician trade to access work.');
+  }
+  if (!isJobAuthorizedForRole(job, role)) {
+    throw new Error('Access denied: this work is outside your assigned technician trade.');
+  }
+}
+
+function loadStoredWorks() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -29,25 +37,28 @@ function loadStoredJobs() {
       }
     }
   } catch (e) {
-    console.error('Failed to parse stored jobs', e);
+    console.error('Failed to parse stored Works', e);
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_JOBS));
-  return MOCK_JOBS;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_Works));
+  return MOCK_Works;
 }
 
-function saveStoredJobs(jobs) {
+function saveStoredWorks(Works) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Works));
   } catch (e) {
-    console.error('Failed to save jobs to local storage', e);
+    console.error('Failed to save Works to local storage', e);
   }
 }
 
-export const jobService = {
-  async getAssignedJobs(filters = {}) {
-    let jobs = loadStoredJobs();
+export const Workservice = {
+  async getAssignedWorks(filters = {}) {
+    let Works = loadStoredWorks();
     const currentUser = api.getUser();
     const userRole = currentUser?.role;
+    if (!userRole || !TECHNICIAN_ROLES.has(userRole)) {
+      throw new Error('Your account must have one assigned technician trade to view work.');
+    }
 
     // Try backend if connected
     try {
@@ -62,12 +73,8 @@ export const jobService = {
     }
 
     // 1. Role-based security filter
-    let filtered = [...jobs];
-    if (userRole && userRole !== 'ADMIN') {
-      filtered = filtered.filter(j => isJobAuthorizedForRole(j, userRole));
-    } else if (filters.roleFilter && filters.roleFilter !== 'ALL') {
-      filtered = filtered.filter(j => isJobAuthorizedForRole(j, filters.roleFilter));
-    }
+    let filtered = [...Works];
+    filtered = filtered.filter(j => isJobAuthorizedForRole(j, userRole));
 
     // 2. Search Filter
     if (filters.search) {
@@ -101,36 +108,29 @@ export const jobService = {
   },
 
   async getJobById(jobId) {
-    const jobs = loadStoredJobs();
-    const currentUser = api.getUser();
-    const userRole = currentUser?.role;
-    const job = jobs.find(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
+    const Works = loadStoredWorks();
+    const job = Works.find(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
 
     if (!job) {
       throw new Error(`Complaint ${jobId} not found.`);
     }
 
     // Enforce role authorization
-    if (userRole && userRole !== 'ADMIN' && !isJobAuthorizedForRole(job, userRole)) {
-      throw new Error('Access Denied: You do not have permission to view or update complaints for other roles.');
-    }
+    assertTechnicianCanAccessJob(job);
 
     return { ...job };
   },
 
   // Streamlined update method for Screen 2 (Details & Update)
-  async updateComplaint(jobId, { status, note, beforePhotos, afterPhotos }) {
+  async updateComplaint(jobId, { status, note, beforePhotos, afterPhotos, neededItems }) {
     const currentUser = api.getUser();
-    const userRole = currentUser?.role;
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
 
     if (index === -1) throw new Error('Complaint not found.');
 
-    const job = jobs[index];
-    if (userRole && userRole !== 'ADMIN' && !isJobAuthorizedForRole(job, userRole)) {
-      throw new Error('Access Denied: You do not have permission to update complaints for other roles.');
-    }
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     const now = new Date().toISOString();
     const updatedJob = {
@@ -139,21 +139,22 @@ export const jobService = {
       technicianNote: note !== undefined ? note : (job.technicianNote || ''),
       beforePhotos: beforePhotos !== undefined ? beforePhotos : (job.beforePhotos || []),
       afterPhotos: afterPhotos !== undefined ? afterPhotos : (job.afterPhotos || []),
+      neededItems: neededItems !== undefined ? neededItems : (job.neededItems || []),
       updatedAt: now,
       timeline: [
         ...(job.timeline || []),
         {
           id: `evt-${Date.now()}`,
           title: `Status Updated to ${status}`,
-          description: note ? `Note: "${note}"` : 'Status updated by worker.',
+          description: note ? `Note: "${note}"` : 'Status and items updated by worker.',
           timestamp: now,
           user: currentUser?.name || 'Worker'
         }
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
 
     try {
       if (api.backendAvailable) {
@@ -169,14 +170,129 @@ export const jobService = {
     return updatedJob;
   },
 
+  async updateNeededItems(jobId, neededItems) {
+    const currentUser = api.getUser();
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
+
+    if (index === -1) throw new Error('Service request not found.');
+
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
+
+    const now = new Date().toISOString();
+    const updatedJob = {
+      ...job,
+      neededItems: neededItems || [],
+      updatedAt: now,
+      timeline: [
+        ...(job.timeline || []),
+        {
+          id: `evt-${Date.now()}-items`,
+          title: 'Needed Items Updated',
+          description: `Required materials updated: ${(neededItems || []).map(i => `${i.name} (x${i.qty || 1})`).join(', ') || 'No items required'}`,
+          timestamp: now,
+          user: currentUser?.name || 'Technician'
+        }
+      ]
+    };
+
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
+    return updatedJob;
+  },
+
+  // Instant status toggle: 'IN_PROGRESS', 'ON_HOLD' (negative case), 'COMPLETED', 'ASSIGNED'
+  async setStatus(jobId, newStatus, { reason = '', note = '' } = {}) {
+    const currentUser = api.getUser();
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId || j.displayId === jobId || j.complaintId === jobId);
+
+    if (index === -1) throw new Error('Service request not found.');
+
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
+
+    const now = new Date().toISOString();
+    let pausedJob = null;
+
+    // RULE: Strictly ONLY ONE job can be IN_PROGRESS at a time for this technician
+    if (newStatus === 'IN_PROGRESS') {
+      Works.forEach((otherJob, idx) => {
+        if (idx !== index && isJobAuthorizedForRole(otherJob, currentUser?.role) && otherJob.status === 'IN_PROGRESS') {
+          pausedJob = otherJob;
+          Works[idx] = {
+            ...otherJob,
+            status: 'ON_HOLD',
+            holdInfo: {
+              reason: `Auto-paused: switched to active job ${job.displayId || job.id}`,
+              reportedAt: now
+            },
+            updatedAt: now,
+            timeline: [
+              ...(otherJob.timeline || []),
+              {
+                id: `evt-${Date.now()}-pause`,
+                title: 'Auto-paused (Only 1 Active Job Allowed)',
+                description: `Automatically placed on hold because ${job.displayId || job.id} was started.`,
+                timestamp: now,
+                user: currentUser?.name || 'Technician'
+              }
+            ]
+          };
+        }
+      });
+    }
+
+    const holdInfo = newStatus === 'ON_HOLD' ? {
+      reason: reason || 'Blocked - waiting for spare parts or access',
+      reportedAt: now
+    } : (newStatus === 'IN_PROGRESS' ? null : job.holdInfo);
+
+    const updatedJob = {
+      ...job,
+      status: newStatus,
+      technicianNote: note || (reason ? `Hold Reason: ${reason}` : job.technicianNote || ''),
+      holdInfo,
+      updatedAt: now,
+      timeline: [
+        ...(job.timeline || []),
+        {
+          id: `evt-${Date.now()}`,
+          title: `Status Changed to ${newStatus.replace('_', ' ')}`,
+          description: reason ? `Reason: "${reason}"` : (note ? `Note: "${note}"` : `Status updated to ${newStatus.replace('_', ' ')}.`),
+          timestamp: now,
+          user: currentUser?.name || 'Technician'
+        }
+      ]
+    };
+
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
+
+    try {
+      if (api.backendAvailable) {
+        await api.put(`/work-orders/${job.workOrderId || jobId}`, {
+          status: updatedJob.status,
+          notes: updatedJob.technicianNote
+        });
+      }
+    } catch (e) {
+      console.warn('Backend status update skipped:', e.message);
+    }
+
+    return { updatedJob, pausedJob };
+  },
+
   async startWork(jobId, inspectionData) {
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId);
 
     if (index === -1) throw new Error('Job not found');
 
     const now = new Date().toISOString();
-    const job = jobs[index];
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     try {
       if (api.backendAvailable) {
@@ -189,8 +305,8 @@ export const jobService = {
     const updatedJob = {
       ...job,
       status: 'IN_PROGRESS',
-      beforePhotos: (inspectionData.beforePhotos && inspectionData.beforePhotos.length > 0) 
-        ? inspectionData.beforePhotos 
+      beforePhotos: (inspectionData.beforePhotos && inspectionData.beforePhotos.length > 0)
+        ? inspectionData.beforePhotos
         : job.beforePhotos || [],
       inspection: {
         startedAt: now,
@@ -212,19 +328,20 @@ export const jobService = {
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
     return updatedJob;
   },
 
   async addWorkUpdate(jobId, updateData) {
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId);
 
     if (index === -1) throw new Error('Job not found');
 
     const now = new Date().toISOString();
-    const job = jobs[index];
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     const newUpdate = {
       id: `wu-${Date.now()}`,
@@ -253,19 +370,20 @@ export const jobService = {
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
     return updatedJob;
   },
 
   async putOnHold(jobId, holdData) {
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId);
 
     if (index === -1) throw new Error('Job not found');
 
     const now = new Date().toISOString();
-    const job = jobs[index];
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     try {
       if (api.backendAvailable) {
@@ -296,19 +414,20 @@ export const jobService = {
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
     return updatedJob;
   },
 
   async completeJob(jobId, completionData) {
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId);
 
     if (index === -1) throw new Error('Job not found');
 
     const now = new Date().toISOString();
-    const job = jobs[index];
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     try {
       if (api.backendAvailable) {
@@ -357,19 +476,20 @@ export const jobService = {
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
     return updatedJob;
   },
 
   async resubmitCompletion(jobId, updatedCompletionData) {
-    const jobs = loadStoredJobs();
-    const index = jobs.findIndex(j => j.id === jobId);
+    const Works = loadStoredWorks();
+    const index = Works.findIndex(j => j.id === jobId);
 
     if (index === -1) throw new Error('Job not found');
 
     const now = new Date().toISOString();
-    const job = jobs[index];
+    const job = Works[index];
+    assertTechnicianCanAccessJob(job);
 
     const updatedJob = {
       ...job,
@@ -399,18 +519,25 @@ export const jobService = {
       ]
     };
 
-    jobs[index] = updatedJob;
-    saveStoredJobs(jobs);
+    Works[index] = updatedJob;
+    saveStoredWorks(Works);
     return updatedJob;
   },
 
   async getJobHistory(filters = {}) {
-    const jobs = loadStoredJobs();
-    let historyJobs = jobs.filter(j => ['COMPLETED', 'VERIFIED', 'CLOSED'].includes(j.status));
+    const Works = loadStoredWorks();
+    const role = api.getUser()?.role;
+    if (!role || !TECHNICIAN_ROLES.has(role)) {
+      throw new Error('Your account must have one assigned technician trade to view work history.');
+    }
+    let historyWorks = Works.filter(j =>
+      ['COMPLETED', 'VERIFIED', 'CLOSED'].includes(j.status) &&
+      isJobAuthorizedForRole(j, role)
+    );
 
     if (filters.search) {
       const q = filters.search.toLowerCase().trim();
-      historyJobs = historyJobs.filter(j =>
+      historyWorks = historyWorks.filter(j =>
         j.id.toLowerCase().includes(q) ||
         j.complaintTitle.toLowerCase().includes(q) ||
         j.property.name.toLowerCase().includes(q)
@@ -418,26 +545,29 @@ export const jobService = {
     }
 
     if (filters.property && filters.property !== 'ALL') {
-      historyJobs = historyJobs.filter(j => j.property.name === filters.property);
+      historyWorks = historyWorks.filter(j => j.property.name === filters.property);
     }
 
     if (filters.status && filters.status !== 'ALL') {
-      historyJobs = historyJobs.filter(j => j.status === filters.status);
+      historyWorks = historyWorks.filter(j => j.status === filters.status);
     }
 
     // Sort by completion/update date
-    historyJobs.sort((a, b) => {
+    historyWorks.sort((a, b) => {
       const dateA = a.completion?.submittedAt || a.assignedAt;
       const dateB = b.completion?.submittedAt || b.assignedAt;
       return new Date(dateB) - new Date(dateA);
     });
 
-    return historyJobs;
+    return historyWorks;
   },
 
   // Reset to initial mock data if needed for testing
   resetDemoData() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_JOBS));
-    return MOCK_JOBS;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_Works));
+    return MOCK_Works;
   }
 };
+
+export const jobService = Workservice;
+export default Workservice;

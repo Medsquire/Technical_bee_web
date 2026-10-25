@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Play, ArrowLeft, ArrowRight, AlertCircle, Wrench, CheckCircle2 } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
 
@@ -27,7 +27,7 @@ export default function StartWork() {
     async function loadJob() {
       try {
         setLoading(true);
-        const data = await jobService.getJobById(id);
+        const data = await Workservice.getJobById(id);
         setJob(data);
 
         // Prepopulate if previously inspected
@@ -63,7 +63,7 @@ export default function StartWork() {
 
     setSubmitting(true);
     try {
-      await jobService.startWork(id, {
+      await Workservice.startWork(id, {
         notes,
         observedSymptoms: observedSymptoms || job.complaintSymptoms?.symptoms,
         preliminaryDiagnosis,
@@ -73,9 +73,9 @@ export default function StartWork() {
       });
 
       if (nextAction === 'updates') {
-        navigate(`/jobs/${id}/work-updates`);
+        navigate(`/Works/${id}/work-updates`);
       } else {
-        navigate(`/jobs/${id}`);
+        navigate(`/Works/${id}`);
       }
     } catch (err) {
       setError(err.message || 'Failed to save inspection and start work.');
@@ -94,10 +94,10 @@ export default function StartWork() {
           <h1>Start Work & Inspection Report</h1>
           <p>Record arrival on-site, preliminary diagnostic findings, and tools/materials required.</p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -207,7 +207,7 @@ export default function StartWork() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate(`/jobs/${id}`)}
+              onClick={() => navigate(`/Works/${id}`)}
               disabled={submitting}
             >
               Cancel

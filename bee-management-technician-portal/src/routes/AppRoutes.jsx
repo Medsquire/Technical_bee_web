@@ -6,7 +6,7 @@ import AppLayout from '../components/layout/AppLayout';
 // Pages
 import Login from '../pages/Login';
 import Dashboard from '../pages/Dashboard';
-import MyJobs from '../pages/MyJobs';
+import MyWorks from '../pages/MyWorks';
 import JobDetails from '../pages/JobDetails';
 import StartWork from '../pages/StartWork';
 import WorkUpdates from '../pages/WorkUpdates';
@@ -35,9 +35,9 @@ export default function AppRoutes() {
         }
       >
         <Route index element={<Dashboard />} />
-        <Route path="jobs" element={<MyJobs />} />
-        <Route path="jobs/:id" element={<JobDetails />} />
-        <Route path="jobs/:id/*" element={<JobDetails />} />
+        <Route path="Works" element={<MyWorks />} />
+        <Route path="Works/:id" element={<JobDetails />} />
+        <Route path="Works/:id/*" element={<JobDetails />} />
         <Route path="history" element={<JobHistory />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="profile" element={<Profile />} />

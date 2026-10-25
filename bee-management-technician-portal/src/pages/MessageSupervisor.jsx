@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { 
-  MessageSquare, 
-  ArrowLeft, 
-  Send, 
-  AlertCircle, 
-  ShieldAlert, 
-  UserCheck, 
-  Clock, 
-  CheckCircle2, 
-  HelpCircle 
+import {
+  MessageSquare,
+  ArrowLeft,
+  Send,
+  AlertCircle,
+  ShieldAlert,
+  UserCheck,
+  Clock,
+  CheckCircle2,
+  HelpCircle
 } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import { supervisorMessageService } from '../services/supervisorMessageService';
 import { useAuth } from '../context/AuthContext';
 import PhotoUploader from '../components/forms/PhotoUploader';
@@ -53,7 +53,7 @@ export default function MessageSupervisor() {
     try {
       setLoading(true);
       const [jobData, messageThreads] = await Promise.all([
-        jobService.getJobById(id),
+        Workservice.getJobById(id),
         supervisorMessageService.getMessagesByJobId(id)
       ]);
       setJob(jobData);
@@ -139,10 +139,10 @@ export default function MessageSupervisor() {
             Request technical guidance, parts assistance, or specialist escalation for <strong>{job.id}</strong>.
           </p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -162,8 +162,8 @@ export default function MessageSupervisor() {
       }}>
         <UserCheck size={22} style={{ color: 'var(--color-primary)', flexShrink: 0, marginTop: '2px' }} />
         <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-primary)', lineHeight: 1.5 }}>
-          <strong style={{ color: 'var(--color-primary)' }}>Official Workflow Notice:</strong> Technicians cannot independently cancel, reassign, or reject jobs. 
-          When blocked, you must message your supervisor. 
+          <strong style={{ color: 'var(--color-primary)' }}>Official Workflow Notice:</strong> Technicians cannot independently cancel, reassign, or reject Works.
+          When blocked, you must message your supervisor.
           <strong> The job remains assigned and active</strong> until an authorized supervisor makes a scheduling or allocation decision.
         </div>
       </div>
@@ -285,7 +285,7 @@ export default function MessageSupervisor() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate(`/jobs/${id}`)}
+              onClick={() => navigate(`/Works/${id}`)}
               disabled={submitting}
             >
               Cancel
@@ -318,7 +318,7 @@ export default function MessageSupervisor() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {threads.map(thread => (
-              <div 
+              <div
                 key={thread.id}
                 style={{
                   border: '1px solid var(--color-border)',
@@ -344,7 +344,7 @@ export default function MessageSupervisor() {
                     </span>
                   </div>
                   <div>
-                    <span 
+                    <span
                       className="badge"
                       style={{
                         backgroundColor: thread.status === 'RESPONDED' ? '#DCFCE7' : '#FEF3C7',
@@ -362,7 +362,7 @@ export default function MessageSupervisor() {
                   {thread.messages.map(m => {
                     const isTech = m.senderRole === 'TECHNICIAN';
                     return (
-                      <div 
+                      <div
                         key={m.id}
                         style={{
                           alignSelf: isTech ? 'flex-start' : 'flex-end',

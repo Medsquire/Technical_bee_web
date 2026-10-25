@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PlusCircle, ArrowLeft, Clock, Wrench, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
 
@@ -36,7 +36,7 @@ export default function WorkUpdates() {
   const fetchJob = async () => {
     try {
       setLoading(true);
-      const data = await jobService.getJobById(id);
+      const data = await Workservice.getJobById(id);
       setJob(data);
     } catch (err) {
       setError(err.message || 'Failed to load job');
@@ -61,7 +61,7 @@ export default function WorkUpdates() {
 
     setSubmitting(true);
     try {
-      await jobService.addWorkUpdate(id, {
+      await Workservice.addWorkUpdate(id, {
         stage,
         description,
         workPerformed,
@@ -99,10 +99,10 @@ export default function WorkUpdates() {
           <h1>Log Work Progress Update</h1>
           <p>Record ongoing milestones, materials utilized, and progress photos for {job.id}.</p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -150,9 +150,9 @@ export default function WorkUpdates() {
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="stage">Current Work Stage *</label>
-              <select 
-                id="stage" 
-                value={stage} 
+              <select
+                id="stage"
+                value={stage}
                 onChange={(e) => setStage(e.target.value)}
                 required
               >
@@ -234,7 +234,7 @@ export default function WorkUpdates() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate(`/jobs/${id}`)}
+              onClick={() => navigate(`/Works/${id}`)}
               disabled={submitting}
             >
               Back to Job
@@ -267,7 +267,7 @@ export default function WorkUpdates() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {job.workUpdates.map((item, idx) => (
-              <div 
+              <div
                 key={item.id || idx}
                 style={{
                   padding: '12px',

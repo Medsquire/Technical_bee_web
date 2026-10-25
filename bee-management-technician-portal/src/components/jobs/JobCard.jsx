@@ -1,18 +1,18 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  MapPin, 
-  Clock, 
-  Wrench, 
-  Zap, 
-  Droplet, 
-  Wind, 
-  ArrowUpDown, 
-  Sparkles, 
-  Hammer, 
-  ShieldCheck, 
-  Camera, 
-  Check, 
+import {
+  MapPin,
+  Clock,
+  Wrench,
+  Zap,
+  Droplet,
+  Wind,
+  ArrowUpDown,
+  Sparkles,
+  Hammer,
+  ShieldCheck,
+  Camera,
+  Check,
   ArrowRight,
   Shield
 } from 'lucide-react';
@@ -78,7 +78,7 @@ export default function JobCard({ job, onNavigateAction }) {
   const navigate = useNavigate();
 
   const handleCardClick = () => {
-    navigate(`/jobs/${job.id}`);
+    navigate(`/Works/${job.id}`);
   };
 
   const hasBefore = (job.beforePhotos && job.beforePhotos.length > 0) || (job.attachments && job.attachments.length > 0);
@@ -97,8 +97,8 @@ export default function JobCard({ job, onNavigateAction }) {
   });
 
   return (
-    <div 
-      className="agency-service-card" 
+    <div
+      className="agency-service-card"
       onClick={handleCardClick}
       role="button"
       tabIndex={0}
@@ -176,17 +176,17 @@ export default function JobCard({ job, onNavigateAction }) {
           <ArrowRight size={15} />
         </div>
 
-        <button 
-          type="button" 
+        <button
+          type="button"
           className="agency-action-pill"
           onClick={(e) => {
             e.stopPropagation();
             if (onNavigateAction) {
               onNavigateAction(job);
             } else if (job.status === 'ASSIGNED') {
-              navigate(`/jobs/${job.id}/start-work`);
+              navigate(`/Works/${job.id}/start-work`);
             } else {
-              navigate(`/jobs/${job.id}`);
+              navigate(`/Works/${job.id}`);
             }
           }}
           title="Open Job or Start"

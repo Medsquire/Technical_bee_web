@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { 
-  CheckSquare, 
-  ArrowLeft, 
-  Plus, 
-  Trash2, 
-  AlertCircle, 
-  ShieldCheck, 
-  Camera, 
-  Info 
+import {
+  CheckSquare,
+  ArrowLeft,
+  Plus,
+  Trash2,
+  AlertCircle,
+  ShieldCheck,
+  Camera,
+  Info
 } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import LoadingState from '../components/common/LoadingState';
@@ -40,7 +40,7 @@ export default function CompleteJob() {
     async function loadJob() {
       try {
         setLoading(true);
-        const data = await jobService.getJobById(id);
+        const data = await Workservice.getJobById(id);
         setJob(data);
 
         if (data.completion) {
@@ -115,7 +115,7 @@ export default function CompleteJob() {
 
     try {
       if (isRework) {
-        await jobService.resubmitCompletion(id, {
+        await Workservice.resubmitCompletion(id, {
           description,
           cause: confirmedCause,
           repairPerformed,
@@ -125,7 +125,7 @@ export default function CompleteJob() {
           afterPhotos
         });
       } else {
-        await jobService.completeJob(id, {
+        await Workservice.completeJob(id, {
           description,
           cause: confirmedCause,
           repairPerformed,
@@ -135,7 +135,7 @@ export default function CompleteJob() {
         });
       }
 
-      navigate(`/jobs/${id}/verification?submitted=true`);
+      navigate(`/Works/${id}/verification?submitted=true`);
     } catch (err) {
       setError(err.message || 'Failed to submit completion report.');
     } finally {
@@ -155,10 +155,10 @@ export default function CompleteJob() {
             Document completed repair details, parts used, and after-work photographic evidence for {job.id}.
           </p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -303,7 +303,7 @@ export default function CompleteJob() {
           {/* Visual Evidence: Before Complaint Photo Reference & After-Work Photo Uploader */}
           <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)', marginTop: 'var(--space-4)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-              
+
               {/* Left: Original Before Photo (Reference) */}
               <div style={{ border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg-card)', padding: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
@@ -316,10 +316,10 @@ export default function CompleteJob() {
                 </div>
                 {((job.beforePhotos && job.beforePhotos[0]) || (job.attachments && job.attachments[0])) ? (
                   <div style={{ height: '140px', borderRadius: 'var(--radius-xs)', overflow: 'hidden', background: '#0F172A' }}>
-                    <img 
-                      src={((job.beforePhotos && job.beforePhotos[0]) || (job.attachments && job.attachments[0])).fileUrl} 
-                      alt="Before Issue" 
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                    <img
+                      src={((job.beforePhotos && job.beforePhotos[0]) || (job.attachments && job.attachments[0])).fileUrl}
+                      alt="Before Issue"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   </div>
                 ) : (
@@ -368,7 +368,7 @@ export default function CompleteJob() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate(`/jobs/${id}`)}
+              onClick={() => navigate(`/Works/${id}`)}
               disabled={submitting}
             >
               Cancel

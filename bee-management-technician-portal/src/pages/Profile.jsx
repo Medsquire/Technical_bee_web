@@ -1,21 +1,21 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  User, 
-  Phone, 
-  Mail, 
-  Building, 
-  Wrench, 
-  MapPin, 
-  KeyRound, 
-  Save, 
-  X, 
-  LogOut, 
-  CheckCircle2, 
-  History, 
-  Bell, 
-  HelpCircle, 
-  DollarSign, 
+import {
+  User,
+  Phone,
+  Mail,
+  Building,
+  Wrench,
+  MapPin,
+  KeyRound,
+  Save,
+  X,
+  LogOut,
+  CheckCircle2,
+  History,
+  Bell,
+  HelpCircle,
+  DollarSign,
   ChevronRight,
   ShieldCheck
 } from 'lucide-react';
@@ -99,17 +99,17 @@ export default function Profile() {
           </div>
 
           {!isEditing ? (
-            <button 
-              type="button" 
-              className="btn-secondary btn-sm" 
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
               onClick={() => setIsEditing(true)}
             >
               <span>Edit Info</span>
             </button>
           ) : (
-            <button 
-              type="button" 
-              className="btn-outline btn-sm" 
+            <button
+              type="button"
+              className="btn-outline btn-sm"
               onClick={() => setIsEditing(false)}
             >
               <X size={14} />
@@ -117,9 +117,9 @@ export default function Profile() {
             </button>
           )}
 
-          <button 
-            type="button" 
-            className="btn-danger btn-sm" 
+          <button
+            type="button"
+            className="btn-danger btn-sm"
             onClick={() => setShowLogoutConfirm(true)}
           >
             <LogOut size={14} />
@@ -253,7 +253,7 @@ export default function Profile() {
       {/* Quick Navigation Cards List (from Picture Screen 3) */}
       <div className="card" style={{ marginBottom: 'var(--space-5)', padding: 'var(--space-3)' }}>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div 
+          <div
             onClick={() => navigate('/history')}
             style={{
               display: 'flex',
@@ -277,14 +277,14 @@ export default function Profile() {
                   Work History
                 </span>
                 <p style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Review completed and verified service jobs
+                  Review completed and verified service Works
                 </p>
               </div>
             </div>
             <ChevronRight size={18} style={{ color: 'var(--color-text-muted)' }} />
           </div>
 
-          <div 
+          <div
             onClick={() => navigate('/notifications')}
             style={{
               display: 'flex',
@@ -315,7 +315,7 @@ export default function Profile() {
             <ChevronRight size={18} style={{ color: 'var(--color-text-muted)' }} />
           </div>
 
-          <div 
+          <div
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -400,8 +400,8 @@ export default function Profile() {
               Keep your credentials secure. Never share technician passwords.
             </div>
           </div>
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="btn-outline btn-sm"
             onClick={() => setShowPasswordModal(true)}
           >

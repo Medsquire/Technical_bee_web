@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Bell, 
-  CheckCheck, 
-  Briefcase, 
-  ShieldCheck, 
-  ShieldAlert, 
-  MessageSquare, 
-  Clock, 
-  AlertTriangle 
+import {
+  Bell,
+  CheckCheck,
+  Briefcase,
+  ShieldCheck,
+  ShieldAlert,
+  MessageSquare,
+  Clock,
+  AlertTriangle
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { useNotifications } from '../context/NotificationContext';
@@ -57,7 +57,7 @@ export default function Notifications() {
       await refreshCount();
     }
     if (notif.jobId) {
-      navigate(`/jobs/${notif.jobId}`);
+      navigate(`/Works/${notif.jobId}`);
     }
   };
 
@@ -88,9 +88,9 @@ export default function Notifications() {
           <p>Real-time updates regarding new allocations, gate passes, and supervisor communications.</p>
         </div>
         <div className="page-actions">
-          <button 
-            type="button" 
-            className="btn-outline btn-sm" 
+          <button
+            type="button"
+            className="btn-outline btn-sm"
             onClick={handleMarkAllRead}
           >
             <CheckCheck size={14} />
@@ -153,10 +153,10 @@ export default function Notifications() {
 
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <h4 style={{ 
-                    fontSize: 'var(--font-size-sm)', 
-                    fontWeight: notif.read ? 600 : 700, 
-                    color: 'var(--color-text-primary)' 
+                  <h4 style={{
+                    fontSize: 'var(--font-size-sm)',
+                    fontWeight: notif.read ? 600 : 700,
+                    color: 'var(--color-text-primary)'
                   }}>
                     {notif.title}
                   </h4>

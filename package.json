@@ -1,0 +1,10 @@
+{
+  "name": "technical-bee-application",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix bee-management-technician-portal run dev",
+    "build": "npm --prefix bee-management-technician-portal run build",
+    "preview": "npm --prefix bee-management-technician-portal run preview"
+  }
+}

@@ -5,7 +5,7 @@ import PriorityBadge from '../common/PriorityBadge';
 import GatePassBadge from '../common/GatePassBadge';
 import { ChevronRight, Camera } from 'lucide-react';
 
-export default function JobTable({ jobs }) {
+export default function JobTable({ Works }) {
   const navigate = useNavigate();
 
   return (
@@ -25,12 +25,12 @@ export default function JobTable({ jobs }) {
           </tr>
         </thead>
         <tbody>
-          {jobs.map((job) => {
+          {Works.map((job) => {
             const hasBefore = (job.beforePhotos && job.beforePhotos.length > 0) || (job.attachments && job.attachments.length > 0);
             const hasAfter = (job.afterPhotos && job.afterPhotos.length > 0) || (job.completion?.afterPhotos && job.completion.afterPhotos.length > 0);
 
             return (
-              <tr key={job.id} onClick={() => navigate(`/jobs/${job.id}`)}>
+              <tr key={job.id} onClick={() => navigate(`/Works/${job.id}`)}>
                 <td>
                   <div style={{ fontWeight: 600, color: 'var(--color-primary)', fontFamily: 'monospace' }}>
                     {job.id}
@@ -81,9 +81,9 @@ export default function JobTable({ jobs }) {
                   {new Date(job.deadline).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </td>
                 <td>
-                  <button 
-                    className="btn-outline btn-sm" 
-                    onClick={(e) => { e.stopPropagation(); navigate(`/jobs/${job.id}`); }}
+                  <button
+                    className="btn-outline btn-sm"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/Works/${job.id}`); }}
                   >
                     <span>View</span>
                     <ChevronRight size={12} />

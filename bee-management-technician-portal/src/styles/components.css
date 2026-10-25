@@ -2,6 +2,16 @@
    Inspired by BRIX Templates "Agency X" Services Pages UI Kit
 */
 
+.login-screen {
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+
+.login-layout {
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+
 /* ==========================================================================
    Agency X Subtitle Pill & Display Typography
    ========================================================================== */
@@ -957,5 +967,101 @@
   .agency-hero-section {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .login-screen {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    background-image: linear-gradient(145deg, #0b1d4b, #123b86) !important;
+  }
+
+  .login-layout {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px)) !important;
+    align-items: center;
+    justify-content: center !important;
+    gap: 0 !important;
+  }
+
+  .login-hero {
+    display: none !important;
+  }
+
+  .login-card-wrap {
+    flex: 0 1 440px !important;
+    width: 100% !important;
+    max-width: 440px !important;
+  }
+
+  .login-card {
+    padding: 30px 22px !important;
+    border-radius: 20px !important;
+    box-shadow: 0 18px 44px rgba(0, 8, 35, 0.3) !important;
+  }
+
+  .agency-hero-title {
+    font-size: 1.45rem;
+  }
+
+  .agency-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .agency-metric-card {
+    min-width: 0;
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+
+  .technician-hero-card {
+    padding: 14px;
+    border-radius: 18px;
+  }
+
+  .technician-stats-strip {
+    border-radius: 16px;
+  }
+
+  .stat-strip-box {
+    padding: 12px 6px;
+  }
+
+  .filter-bar {
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .search-input-group {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .filter-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .table-compact {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 380px) {
+  .login-layout {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+  }
+
+  .login-card {
+    padding: 24px 16px !important;
   }
 }

@@ -57,9 +57,6 @@ export default function SearchAndFilters({
         >
           <option value="ALL">All Priorities</option>
           <option value="URGENT">Urgent</option>
-          <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LOW">Low</option>
         </select>
 
         <select

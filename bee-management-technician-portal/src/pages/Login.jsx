@@ -7,42 +7,18 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  AlertCircle,
-  Droplet,
-  Zap,
-  Wrench,
-  Plug,
-  UserCheck
+  AlertCircle
 } from 'lucide-react';
-import { ROLE_ACCOUNTS } from '../services/authService';
 
 export default function Login() {
-  const [email, setEmail] = useState('admin@beeproperty.com');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepActive, setKeepActive] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [selectedRoleKey, setSelectedRoleKey] = useState('ADMIN');
-
   const { login } = useAuth();
   const navigate = useNavigate();
-
-  // Role shortcut presets for quick testing across all worker roles
-  const rolePresets = [
-    { key: 'ADMIN', label: 'Admin', email: 'admin@beeproperty.com', icon: UserCheck, color: '#2563EB' },
-    { key: 'PLUMBER', label: 'Plumber', email: 'plumber@beeproperty.com', icon: Wrench, color: '#059669' },
-    { key: 'WATER_WORKER', label: 'Water', email: 'water.worker@bee.community', icon: Droplet, color: '#0284C7' },
-    { key: 'ELECTRICITY_WORKER', label: 'Electricity', email: 'power.worker@bee.community', icon: Zap, color: '#D97706' },
-    { key: 'ELECTRICIAN', label: 'Electrician', email: 'electrician@bee.community', icon: Plug, color: '#7C3AED' }
-  ];
-
-  const handleSelectPreset = (preset) => {
-    setEmail(preset.email);
-    setPassword('password123');
-    setSelectedRoleKey(preset.key);
-    setError('');
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,7 +46,7 @@ export default function Login() {
   };
 
   return (
-    <div style={{
+    <div className="login-screen" style={{
       minHeight: '100vh',
       width: '100%',
       position: 'relative',
@@ -93,7 +69,7 @@ export default function Login() {
       }} />
 
       {/* Main Container */}
-      <div style={{
+      <div className="login-layout" style={{
         position: 'relative',
         zIndex: 10,
         width: '100%',
@@ -112,7 +88,7 @@ export default function Login() {
         {/* ========================================================= */}
         {/* LEFT COLUMN: BEE Agency Branding & Hero Headline          */}
         {/* ========================================================= */}
-        <div style={{
+        <div className="login-hero" style={{
           flex: '1 1 500px',
           display: 'flex',
           flexDirection: 'column',
@@ -189,12 +165,12 @@ export default function Login() {
         {/* ========================================================= */}
         {/* RIGHT COLUMN: Floating White Sign-In Card                 */}
         {/* ========================================================= */}
-        <div style={{
+        <div className="login-card-wrap" style={{
           flex: '0 1 430px',
           width: '100%',
           maxWidth: '430px'
         }}>
-          <div style={{
+          <div className="login-card" style={{
             backgroundColor: '#FFFFFF',
             borderRadius: '24px',
             boxShadow: '0 25px 60px rgba(0, 8, 35, 0.4), 0 0 1px rgba(0, 0, 0, 0.1)',
@@ -217,7 +193,7 @@ export default function Login() {
               margin: '0 0 24px 0',
               fontWeight: 500
             }}>
-              Use your agency email and password.
+              Sign in with your assigned technician account.
             </p>
 
             {/* Error Message */}
@@ -251,17 +227,18 @@ export default function Login() {
                   color: '#334155',
                   marginBottom: '6px'
                 }}>
-                  Email address
+                  Technician email or phone
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
                     type="text"
                     value={email}
+                    autoComplete="username"
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setError('');
                     }}
-                    placeholder="admin@beeproperty.com"
+                    placeholder="technician@bee.community"
                     style={{
                       width: '100%',
                       padding: '12px 14px 12px 42px',
@@ -313,6 +290,7 @@ export default function Login() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
+                    autoComplete="current-password"
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setError('');
@@ -464,74 +442,9 @@ export default function Login() {
                   Forgot password?
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const otp = prompt('Enter the 6-digit OTP sent to your phone:');
-                    if (otp) {
-                      login('admin@beeproperty.com', 'password123');
-                      navigate('/');
-                    }
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: '#2563EB',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                  onMouseEnter={(e) => e.target.style.textDecoration = 'underline'}
-                  onMouseLeave={(e) => e.target.style.textDecoration = 'none'}
-                >
-                  Sign in with OTP
-                </button>
               </div>
 
             </form>
-
-            {/* Quick Role Tester Pills for Developer/Worker Testing */}
-            <div style={{
-              marginTop: '22px',
-              paddingTop: '16px',
-              borderTop: '1px solid #F1F5F9',
-              textAlign: 'center'
-            }}>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, marginBottom: '8px' }}>
-                Quick switch role for testing:
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                {rolePresets.map(preset => {
-                  const Icon = preset.icon;
-                  const isSelected = selectedRoleKey === preset.key;
-                  return (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      onClick={() => handleSelectPreset(preset)}
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '16px',
-                        border: `1px solid ${isSelected ? '#2563EB' : '#E2E8F0'}`,
-                        backgroundColor: isSelected ? '#EFF6FF' : '#F8FAFC',
-                        color: isSelected ? '#2563EB' : '#475569',
-                        fontSize: '0.72rem',
-                        fontWeight: isSelected ? 800 : 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <Icon size={12} color={preset.color} />
-                      <span>{preset.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
           </div>
         </div>

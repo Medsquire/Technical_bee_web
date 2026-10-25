@@ -1,1336 +1,686 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Droplet,
-  Zap,
-  Wrench,
-  Plug,
-  UserCheck,
-  FileText,
   CheckCircle2,
   Clock,
-  ArrowRight,
-  Search,
-  MapPin,
-  ChevronRight,
-  Info,
-  LayoutGrid,
-  List,
+  PauseCircle,
+  PlayCircle,
   AlertTriangle,
-  User
+  MapPin,
+  User,
+  Phone,
+  Search,
+  ArrowRight,
+  X,
+  FileText,
+  Check,
+  Layers,
+  ZoomIn,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  Wrench,
+  Maximize2,
+  Eye,
+  KeyRound,
+  CalendarClock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import LoadingState from '../components/common/LoadingState';
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { isDark } = useTheme ? useTheme() : { isDark: false };
-  const [jobs, setJobs] = useState([]);
-  const [allRoleJobs, setAllRoleJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'
-  const [priorityFilter, setPriorityFilter] = useState('ALL');
-  const [roleFilter, setRoleFilter] = useState('ALL'); // For Admin role
-  const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState(user?.role === 'ADMIN' ? 'table' : 'cards'); // Matches mockup table view for admin!
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
+  const [works, setWorks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [toast, setToast] = useState(null);
+
+  // Lightbox Preview State
+  const [previewImage, setPreviewImage] = useState(null);
+
+  // Filter scroll ref for left-to-right scrolling
+  const filterScrollRef = useRef(null);
+
+  // Handle horizontal mouse wheel scroll on filter bar
   useEffect(() => {
-    const statusParam = searchParams.get('status');
-    const priorityParam = searchParams.get('priority');
-    if (statusParam) {
-      setStatusFilter(statusParam);
-    }
-    if (priorityParam) {
-      setPriorityFilter(priorityParam);
-    } else {
-      setPriorityFilter('ALL');
-    }
-  }, [searchParams]);
+    const el = filterScrollRef.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
-  const loadComplaints = async () => {
+  const scrollFilter = (direction) => {
+    if (filterScrollRef.current) {
+      const scrollAmount = direction === 'left' ? -220 : 220;
+      filterScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    }
+  };
+
+  const loadRequests = async () => {
     try {
       setLoading(true);
-      // Fetch all role-authorized jobs for accurate status counter totals
-      const totalList = await jobService.getAssignedJobs({
-        status: 'ALL',
-        roleFilter: roleFilter
+      const data = await Workservice.getAssignedWorks({
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        search: searchQuery
       });
-      setAllRoleJobs(totalList);
-
-      // Fetch filtered list for current selection, search, and priority
-      const data = await jobService.getAssignedJobs({
-        status: statusFilter,
-        roleFilter: roleFilter,
-        search: searchQuery,
-        priority: priorityFilter !== 'ALL' ? priorityFilter : undefined
-      });
-      setJobs(data);
+      setWorks(data);
     } catch (err) {
-      console.error('Failed to load complaints:', err);
+      console.error('Failed to load:', err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadComplaints();
-  }, [statusFilter, priorityFilter, roleFilter, searchQuery, user?.role]);
+    loadRequests();
+  }, [statusFilter, searchQuery, user?.role]);
 
-  // Status Counts calculated from total role complaints
-  const totalCount = allRoleJobs.length;
-  const pendingCount = allRoleJobs.filter(j => j.status === 'ASSIGNED' || j.status === 'PENDING').length;
-  const inProgressCount = allRoleJobs.filter(j => j.status === 'IN_PROGRESS').length;
-  const completedCount = allRoleJobs.filter(j => j.status === 'COMPLETED' || j.status === 'VERIFIED').length;
-
-  // Role Category helper
-  const getRoleHeaderIcon = () => {
-    switch (user?.role) {
-      case 'WATER_WORKER':
-        return <Droplet size={24} color="#2563EB" />;
-      case 'ELECTRICITY_WORKER':
-        return <Zap size={24} color="#D97706" />;
-      case 'PLUMBER':
-        return <Wrench size={24} color="#059669" />;
-      case 'ELECTRICIAN':
-        return <Plug size={24} color="#7C3AED" />;
-      default:
-        return <UserCheck size={24} color="#2563EB" />;
+  // Helper to get image for card
+  const getCardImage = (job) => {
+    if (job.beforePhotos && job.beforePhotos.length > 0 && job.beforePhotos[0].fileUrl) {
+      return job.beforePhotos[0].fileUrl;
     }
-  };
-
-  const getRoleCategoryText = () => {
-    switch (user?.role) {
-      case 'WATER_WORKER':
-        return 'water';
-      case 'ELECTRICITY_WORKER':
-        return 'power';
-      case 'PLUMBER':
-        return 'plumbing';
-      case 'ELECTRICIAN':
-        return 'electrical';
-      case 'ADMIN':
-        return 'community';
-      default:
-        return 'assigned';
+    if (job.afterPhotos && job.afterPhotos.length > 0 && job.afterPhotos[0].fileUrl) {
+      return job.afterPhotos[0].fileUrl;
     }
-  };
-
-  const getSectionTitle = () => {
-    switch (user?.role) {
-      case 'WATER_WORKER':
-        return 'Water Complaints';
-      case 'ELECTRICITY_WORKER':
-        return 'Power Complaints';
-      case 'PLUMBER':
-        return 'Plumbing Complaints';
-      case 'ELECTRICIAN':
-        return 'Electrical Complaints';
-      case 'ADMIN':
-        return 'Community Complaints';
-      default:
-        return 'Assigned Complaints';
+    if (job.attachments && job.attachments.length > 0 && job.attachments[0].fileUrl) {
+      return job.attachments[0].fileUrl;
     }
-  };
-
-  const getCategoryIcon = (category) => {
-    switch (category) {
-      case 'Water Supply':
-      case 'Water':
-        return <Droplet size={13} color="#2563EB" />;
-      case 'Electricity':
-      case 'Power Supply':
-        return <Zap size={13} color="#D97706" />;
-      case 'Plumbing':
-        return <Wrench size={13} color="#059669" />;
-      case 'Electrical':
-        return <Plug size={13} color="#7C3AED" />;
-      default:
-        return <FileText size={13} color="#2563EB" />;
+    if (job.role === 'PLUMBER' || job.serviceCategory === 'Plumbing') {
+      return 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80';
     }
-  };
-
-  const displayName = user?.name ? user.name.split(' ')[0] : 'Worker';
-
-  // Helpers for Mockup matching table view
-  const getTicketId = (job, idx) => {
-    return `REQ-${1001 + idx}`;
-  };
-
-  const getServiceLabel = (job) => {
-    if (job.serviceCategory) return job.serviceCategory;
-    if (job.role === 'ELECTRICIAN' || job.serviceCategory === 'Electrical') return 'Electrical Repair';
-    if (job.role === 'PLUMBER') return 'Plumbing';
-    if (job.role === 'ELECTRICITY_WORKER') return 'AC Maintenance';
-    if (job.role === 'WATER_WORKER') return 'Water Supply';
-    return 'Civil Maintenance';
-  };
-
-  const getResidentInfo = (job, idx) => {
-    const defaultResidents = [
-      { name: 'Ravi Kumar', initials: 'RK', bg: '#4D7C0F' },
-      { name: 'Priya Sharma', initials: 'PS', bg: '#0D9488' },
-      { name: 'Arjun Reddy', initials: 'AR', bg: '#3730A3' },
-      { name: 'Sneha Rao', initials: 'SR', bg: '#991B1B' }
-    ];
-    if (job.resident?.name) {
-      const initials = job.resident.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-      const colors = ['#4D7C0F', '#0D9488', '#3730A3', '#991B1B', '#1E3A8A', '#0369A1'];
-      return {
-        name: job.resident.name,
-        initials,
-        bg: colors[idx % colors.length]
-      };
+    if (job.role === 'ELECTRICIAN' || job.serviceCategory === 'Electrical') {
+      return 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80';
     }
-    return defaultResidents[idx % defaultResidents.length];
-  };
-
-  const getFlatInfo = (job, idx) => {
-    const defaultFlats = [
-      'Surya Enclave · A-101',
-      'Golden Orbit · C-305',
-      'Sunrise Heights · B-202',
-      'Skyline Homes · A-204'
-    ];
-    if (job.property?.name && job.property?.unit) {
-      return `${job.property.name} · ${job.property.unit}`;
+    if (job.role === 'WATER_WORKER' || job.serviceCategory === 'Water Supply') {
+      return 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80';
     }
-    return defaultFlats[idx % defaultFlats.length];
+    return 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80';
   };
 
-  const getTechnicianInfo = (job, idx) => {
-    const defaultTechs = [
-      { name: 'Suresh Babu', initials: 'SB', bg: '#4D7C0F' },
-      { name: 'Mahesh Reddy', initials: 'MR', bg: '#0F766E' },
-      { name: 'Suresh Babu', initials: 'SB', bg: '#4D7C0F' },
-      { name: 'Kiran Rao', initials: 'KR', bg: '#334155' }
-    ];
-    return defaultTechs[idx % defaultTechs.length];
-  };
+  // Counts
+  const totalCount = works.length;
+  const assignedCount = works.filter(j => j.status === 'ASSIGNED' || j.status === 'PENDING').length;
+  const inProgressCount = works.filter(j => j.status === 'IN_PROGRESS').length;
+  const onHoldCount = works.filter(j => j.status === 'ON_HOLD').length;
+  const completedCount = works.filter(j => j.status === 'COMPLETED' || j.status === 'VERIFIED').length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ maxWidth: '980px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
-      {/* 1. Greeting Bar (exactly like mockup) */}
+      {/* 1. CLEAN SEARCH BAR (Full Width, No Squeeze) */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px'
+        gap: '8px',
+        backgroundColor: '#FFFFFF',
+        border: '1.5px solid #DBEAFE',
+        borderRadius: '10px',
+        padding: '8px 14px',
+        boxShadow: '0 2px 6px rgba(37, 99, 235, 0.03)'
       }}>
-        <div>
-          <h1 style={{
-            fontSize: '1.65rem',
-            fontWeight: 800,
-            color: isDark ? '#F8FAFC' : '#0F172A',
-            margin: '0 0 4px 0',
-            letterSpacing: '-0.02em',
-            lineHeight: 1.2
-          }}>
-            Good morning, {user?.name || (user?.role === 'ADMIN' ? 'Field Lead' : 'Technician')}
-          </h1>
-          <p style={{
-            fontSize: '0.85rem',
-            color: isDark ? '#94A3B8' : '#64748B',
-            margin: 0,
-            fontWeight: 500
-          }}>
-            Tuesday, 14 October 2026 • All communities
-          </p>
-        </div>
-
-        {/* Right Action Controls: Range Selector + New Request Button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <select
-            defaultValue="7d"
-            style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              color: isDark ? '#F8FAFC' : '#0F172A',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="all">All time</option>
-          </select>
-
+        <Search size={16} strokeWidth={1.5} color="#2563EB" style={{ flexShrink: 0 }} />
+        <input
+          type="text"
+          placeholder="Search requests by ticket #, flat unit, resident..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{
+            width: '100%',
+            border: 'none',
+            outline: 'none',
+            fontSize: '0.84rem',
+            backgroundColor: 'transparent',
+            color: '#0F172A'
+          }}
+        />
+        {searchQuery && (
           <button
             type="button"
-            onClick={() => {
-              const title = prompt('Enter new service request title:');
-              if (title) alert(`Created request: "${title}"`);
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 18px',
-              backgroundColor: '#2563EB',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '8px',
-              fontSize: '0.86rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)',
-              transition: 'background-color 0.15s ease'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1D4ED8'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#2563EB'}
+            onClick={() => setSearchQuery('')}
+            style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, color: '#94A3B8' }}
           >
-            <span>+ New request</span>
+            <X size={14} strokeWidth={1.5} />
           </button>
-        </div>
+        )}
       </div>
 
-      {/* 2. Urgent Due Today Alert Banner (exactly from mockup) */}
+      {/* 2. HORIZONTAL SCROLLABLE FILTER BAR (Left-to-Right Controls & Swipe) */}
       <div style={{
-        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-        border: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-        borderRadius: '12px',
-        padding: '12px 20px',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: isDark ? '0 2px 6px rgba(0, 0, 0, 0.25)' : '0 1px 3px rgba(0, 0, 0, 0.03)'
+        gap: '6px',
+        position: 'relative',
+        width: '100%'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{
-            width: '8px',
-            height: '8px',
-            borderRadius: '50%',
-            backgroundColor: '#DC2626',
-            display: 'inline-block'
-          }} />
-          <span style={{ fontSize: '0.86rem', color: isDark ? '#E2E8F0' : '#1E293B', fontWeight: 500 }}>
-            <strong style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}>1 request due today</strong> REQ-1001 (Ravi Kumar, Surya Enclave) closes at 6 PM.
-          </span>
-        </div>
-
+        {/* Scroll Left Button */}
         <button
           type="button"
-          onClick={() => {
-            if (jobs.length > 0) navigate(`/jobs/${jobs[0].id}`);
-          }}
+          onClick={() => scrollFilter('left')}
+          aria-label="Scroll filter left"
+          title="Scroll filter left"
           style={{
-            padding: '5px 16px',
-            borderRadius: '8px',
-            border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-            color: isDark ? '#F8FAFC' : '#0F172A',
-            fontSize: '0.82rem',
-            fontWeight: 700,
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            backgroundColor: '#EFF6FF',
+            border: '2px solid #2563EB',
+            color: '#2563EB',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.18)',
+            flexShrink: 0,
             transition: 'all 0.15s ease'
           }}
-          onMouseEnter={(e) => e.currentTarget.style.borderColor = '#2563EB'}
-          onMouseLeave={(e) => e.currentTarget.style.borderColor = isDark ? '#334155' : '#E2E8F0'}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = '#2563EB';
+            e.currentTarget.style.color = '#FFFFFF';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = '#EFF6FF';
+            e.currentTarget.style.color = '#2563EB';
+          }}
         >
-          Open
+          <ChevronLeft size={18} strokeWidth={3} />
+        </button>
+
+        {/* Scrollable Container (Left to Right) */}
+        <div
+          ref={filterScrollRef}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            overflowX: 'auto',
+            whiteSpace: 'nowrap',
+            scrollBehavior: 'smooth',
+            padding: '4px 2px',
+            flex: 1,
+            WebkitOverflowScrolling: 'touch',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none'
+          }}
+        >
+          {[
+            { key: 'ALL', label: 'All Requests', count: totalCount, icon: Layers },
+            { key: 'ASSIGNED', label: 'Pending', count: assignedCount, icon: Clock },
+            { key: 'IN_PROGRESS', label: 'In-Progress', count: inProgressCount, icon: PlayCircle },
+            { key: 'ON_HOLD', label: 'On Hold', count: onHoldCount, icon: PauseCircle },
+            { key: 'COMPLETED', label: 'Completed', count: completedCount, icon: CheckCircle2 }
+          ].map(tab => {
+            const active = statusFilter === tab.key;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  if (tab.key !== 'ALL') setSearchParams({ status: tab.key });
+                  else setSearchParams({});
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 16px',
+                  borderRadius: '20px',
+                  border: active ? '1.5px solid #2563EB' : '1px solid #DBEAFE',
+                  backgroundColor: active ? '#2563EB' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#1E40AF',
+                  fontSize: '0.78rem',
+                  fontWeight: active ? 700 : 600,
+                  cursor: 'pointer',
+                  boxShadow: active ? '0 2px 8px rgba(37, 99, 235, 0.25)' : '0 1px 3px rgba(0,0,0,0.02)',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.12s ease'
+                }}
+              >
+                <Icon size={14} strokeWidth={1.5} color={active ? '#FFFFFF' : '#2563EB'} />
+                <span>{tab.label}</span>
+                <span style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  padding: '2px 7px',
+                  borderRadius: '10px',
+                  backgroundColor: active ? '#FFFFFF' : '#EFF6FF',
+                  color: active ? '#2563EB' : '#1D4ED8'
+                }}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scroll Right Button */}
+        <button
+          type="button"
+          onClick={() => scrollFilter('right')}
+          aria-label="Scroll filter right"
+          title="Scroll filter right"
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            backgroundColor: '#EFF6FF',
+            border: '2px solid #2563EB',
+            color: '#2563EB',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.18)',
+            flexShrink: 0,
+            transition: 'all 0.15s ease'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = '#2563EB';
+            e.currentTarget.style.color = '#FFFFFF';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = '#EFF6FF';
+            e.currentTarget.style.color = '#2563EB';
+          }}
+        >
+          <ChevronRight size={18} strokeWidth={3} />
         </button>
       </div>
 
-      {/* 3. Five Stat Cards Row (matching mockup cards exactly) */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '14px'
-      }}>
-        {/* Card 1: PENDING REQUESTS */}
-        <div
-          onClick={() => setStatusFilter(prev => prev === 'PENDING' ? 'ALL' : 'PENDING')}
-          style={{
-            backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
-            border: `1.5px solid ${statusFilter === 'PENDING' ? '#2563EB' : (isDark ? '#334155' : '#DBEAFE')}`,
-            borderRadius: '14px',
-            padding: '18px 20px',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            minHeight: '110px'
-          }}
-        >
-          <div style={{
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#2563EB'
-          }}>
-            PENDING REQUESTS
-          </div>
-          <div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 1.1 }}>
-              {pendingCount || 3}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 500, marginTop: '4px' }}>
-              Awaiting service
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: IN PROGRESS */}
-        <div
-          onClick={() => setStatusFilter(prev => prev === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')}
-          style={{
-            backgroundColor: isDark ? '#1E293B' : '#F5F3FF',
-            border: `1.5px solid ${statusFilter === 'IN_PROGRESS' ? '#7C3AED' : (isDark ? '#334155' : '#EDE9FE')}`,
-            borderRadius: '14px',
-            padding: '18px 20px',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            minHeight: '110px'
-          }}
-        >
-          <div style={{
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#7C3AED'
-          }}>
-            IN PROGRESS
-          </div>
-          <div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 1.1 }}>
-              {inProgressCount || 1}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 500, marginTop: '4px' }}>
-              Being handled now
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: COMPLETED THIS WEEK */}
-        <div
-          onClick={() => setStatusFilter(prev => prev === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
-          style={{
-            backgroundColor: isDark ? '#1E293B' : '#ECFDF5',
-            border: `1.5px solid ${statusFilter === 'COMPLETED' ? '#059669' : (isDark ? '#334155' : '#D1FAE5')}`,
-            borderRadius: '14px',
-            padding: '18px 20px',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            minHeight: '110px'
-          }}
-        >
-          <div style={{
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#059669'
-          }}>
-            COMPLETED THIS WEEK
-          </div>
-          <div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 1.1 }}>
-              {completedCount || 1}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 500, marginTop: '4px' }}>
-              Closed with OTP
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: DUES OUTSTANDING */}
-        <div
-          style={{
-            backgroundColor: isDark ? '#1E293B' : '#FFFBEB',
-            border: `1.5px solid ${isDark ? '#334155' : '#FEF3C7'}`,
-            borderRadius: '14px',
-            padding: '18px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            minHeight: '110px'
-          }}
-        >
-          <div style={{
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#D97706'
-          }}>
-            DUES OUTSTANDING
-          </div>
-          <div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 1.1 }}>
-              ₹1,500
-            </div>
-            <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 500, marginTop: '4px' }}>
-              1 invoice pending
-            </div>
-          </div>
-        </div>
-
-        {/* Card 5: TECHNICIANS ON DUTY */}
-        <div
-          style={{
-            backgroundColor: isDark ? '#1E293B' : '#FEF2F2',
-            border: `1.5px solid ${isDark ? '#334155' : '#FEE2E2'}`,
-            borderRadius: '14px',
-            padding: '18px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            minHeight: '110px'
-          }}
-        >
-          <div style={{
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#DC2626'
-          }}>
-            TECHNICIANS ON DUTY
-          </div>
-          <div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: 1.1 }}>
-              2/3
-            </div>
-            <div style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B', fontWeight: 500, marginTop: '4px' }}>
-              Checked in today
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Admin Department Filter Pills (Only visible when logged in as Admin) */}
-      {user?.role === 'ADMIN' && (
+      {/* TOAST MESSAGE */}
+      {toast && (
         <div style={{
-          backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-          borderRadius: '14px',
-          border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          flexWrap: 'wrap'
-        }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isDark ? '#94A3B8' : '#475569' }}>
-            Department Filter:
-          </span>
-          {[
-            { key: 'ALL', label: 'All Roles' },
-            { key: 'WATER_WORKER', label: '💧 Water' },
-            { key: 'ELECTRICITY_WORKER', label: '⚡ Electricity' },
-            { key: 'PLUMBER', label: '🔧 Plumbing' },
-            { key: 'ELECTRICIAN', label: '🔌 Electrical' }
-          ].map(p => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => setRoleFilter(p.key)}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '20px',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: roleFilter === p.key ? '#2563EB' : (isDark ? '#334155' : '#DBEAFE'),
-                backgroundColor: roleFilter === p.key ? '#2563EB' : (isDark ? '#0F172A' : '#FFFFFF'),
-                color: roleFilter === p.key ? '#FFFFFF' : (isDark ? '#CBD5E1' : '#334155'),
-                cursor: 'pointer'
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 4. Recent Service Requests Section (Requested layout matching mockup) */}
-      <div style={{
-        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-        border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
-        borderRadius: '18px',
-        boxShadow: isDark ? '0 2px 10px rgba(0, 0, 0, 0.3)' : '0 2px 8px rgba(0, 0, 0, 0.02)',
-        overflow: 'hidden'
-      }}>
-        {/* Section Header with Search & View Toggle */}
-        <div style={{
-          padding: '18px 24px',
-          borderBottom: `1.5px solid ${isDark ? '#334155' : '#EFF6FF'}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{
-                fontSize: '1.15rem',
-                fontWeight: 800,
-                color: isDark ? '#F8FAFC' : '#0F172A',
-                margin: 0
-              }}>
-                Recent service requests
-              </h3>
-            </div>
-            <span style={{ fontSize: '0.78rem', color: isDark ? '#94A3B8' : '#64748B' }}>
-              Showing {jobs.length} request{jobs.length !== 1 ? 's' : ''}
-              {statusFilter !== 'ALL' && ` • Filtered by ${statusFilter.replace('_', ' ')}`}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Search Input */}
-            <div style={{ position: 'relative' }}>
-              <input
-                type="text"
-                placeholder="Search tickets..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  padding: '7px 12px 7px 32px',
-                  borderRadius: '8px',
-                  border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-                  fontSize: '0.82rem',
-                  outline: 'none',
-                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                  color: isDark ? '#F8FAFC' : '#0F172A',
-                  width: '180px'
-                }}
-              />
-              <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: isDark ? '#64748B' : '#94A3B8' }} />
-            </div>
-
-            {/* View All Button matching mockup */}
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ALL')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '8px',
-                border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                color: isDark ? '#F8FAFC' : '#0F172A',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px'
-              }}
-            >
-              <span>View all →</span>
-            </button>
-
-            {/* View Mode Toggle: Cards vs Table */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              backgroundColor: isDark ? '#0F172A' : '#EFF6FF',
-              borderRadius: '8px',
-              padding: '2px',
-              border: `1px solid ${isDark ? '#334155' : '#DBEAFE'}`
-            }}>
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                title="Cards View"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '5px 11px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: viewMode === 'cards' ? '#2563EB' : 'transparent',
-                  color: viewMode === 'cards' ? '#FFFFFF' : (isDark ? '#94A3B8' : '#475569'),
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <LayoutGrid size={14} />
-                <span>Cards</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                title="Table View"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '5px 11px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: viewMode === 'table' ? '#2563EB' : 'transparent',
-                  color: viewMode === 'table' ? '#FFFFFF' : (isDark ? '#94A3B8' : '#475569'),
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <List size={14} />
-                <span>Table</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-
-        {/* Quick Filter Bar */}
-        <div style={{
-          padding: '10px 20px',
-          backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-          borderBottom: `1px solid ${isDark ? '#334155' : '#EFF6FF'}`,
+          backgroundColor: '#FFFFFF',
+          border: '1.5px solid #2563EB',
+          borderRadius: '8px',
+          padding: '8px 14px',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          overflowX: 'auto'
+          fontSize: '0.8rem',
+          fontWeight: 700,
+          color: '#1D4ED8',
+          boxShadow: '0 4px 12px rgba(37, 99, 235, 0.12)'
         }}>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ALL')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: '1px solid',
-              borderColor: statusFilter === 'ALL' ? '#2563EB' : (isDark ? '#334155' : '#DBEAFE'),
-              backgroundColor: statusFilter === 'ALL' ? '#2563EB' : (isDark ? '#1E293B' : '#FFFFFF'),
-              color: statusFilter === 'ALL' ? '#FFFFFF' : (isDark ? '#CBD5E1' : '#334155'),
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              whiteSpace: 'nowrap',
-              boxShadow: statusFilter === 'ALL' ? '0 2px 6px rgba(37,99,235,0.2)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <span>All Complaints</span>
-            <span style={{
-              backgroundColor: statusFilter === 'ALL' ? '#FFFFFF' : (isDark ? '#0F172A' : '#EFF6FF'),
-              color: statusFilter === 'ALL' ? '#2563EB' : (isDark ? '#94A3B8' : '#64748B'),
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>{totalCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter('PENDING')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: '1px solid',
-              borderColor: statusFilter === 'PENDING' ? '#D97706' : (isDark ? '#78350F' : '#FEF3C7'),
-              backgroundColor: statusFilter === 'PENDING' ? '#D97706' : (isDark ? '#1E293B' : '#FFFFFF'),
-              color: statusFilter === 'PENDING' ? '#FFFFFF' : (isDark ? '#FBBF24' : '#92400E'),
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              whiteSpace: 'nowrap',
-              boxShadow: statusFilter === 'PENDING' ? '0 2px 6px rgba(217,119,6,0.25)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Clock size={13} />
-            <span>Pending</span>
-            <span style={{
-              backgroundColor: statusFilter === 'PENDING' ? '#FFFFFF' : (isDark ? '#0F172A' : '#FEF3C7'),
-              color: statusFilter === 'PENDING' ? '#D97706' : (isDark ? '#FBBF24' : '#92400E'),
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>{pendingCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter('IN_PROGRESS')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: '1px solid',
-              borderColor: statusFilter === 'IN_PROGRESS' ? '#2563EB' : (isDark ? '#1E3A8A' : '#DBEAFE'),
-              backgroundColor: statusFilter === 'IN_PROGRESS' ? '#2563EB' : (isDark ? '#1E293B' : '#FFFFFF'),
-              color: statusFilter === 'IN_PROGRESS' ? '#FFFFFF' : (isDark ? '#60A5FA' : '#1E40AF'),
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              whiteSpace: 'nowrap',
-              boxShadow: statusFilter === 'IN_PROGRESS' ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: statusFilter === 'IN_PROGRESS' ? '#FFFFFF' : '#2563EB' }} />
-            <span>In Progress</span>
-            <span style={{
-              backgroundColor: statusFilter === 'IN_PROGRESS' ? '#FFFFFF' : (isDark ? '#0F172A' : '#DBEAFE'),
-              color: statusFilter === 'IN_PROGRESS' ? '#2563EB' : (isDark ? '#60A5FA' : '#1D4ED8'),
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>{inProgressCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter('COMPLETED')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: '1px solid',
-              borderColor: statusFilter === 'COMPLETED' ? '#059669' : (isDark ? '#064E3B' : '#D1FAE5'),
-              backgroundColor: statusFilter === 'COMPLETED' ? '#059669' : (isDark ? '#1E293B' : '#FFFFFF'),
-              color: statusFilter === 'COMPLETED' ? '#FFFFFF' : (isDark ? '#34D399' : '#065F46'),
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              whiteSpace: 'nowrap',
-              boxShadow: statusFilter === 'COMPLETED' ? '0 2px 6px rgba(5,150,105,0.25)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <CheckCircle2 size={13} />
-            <span>Completed</span>
-            <span style={{
-              backgroundColor: statusFilter === 'COMPLETED' ? '#FFFFFF' : (isDark ? '#0F172A' : '#D1FAE5'),
-              color: statusFilter === 'COMPLETED' ? '#059669' : (isDark ? '#34D399' : '#047857'),
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>{completedCount}</span>
-          </button>
+          <Check size={14} strokeWidth={1.5} color="#2563EB" />
+          <span>{toast}</span>
         </div>
+      )}
 
-        {/* Complaints Content: Cards View (Default) or Table View */}
-        {loading ? (
-          <div style={{ padding: '40px', textAlign: 'center' }}>
-            <LoadingState message="Loading complaints..." />
+      {/* CLASSIFIED SERVICE REQUEST CARDS (Clean view: No status buttons on card!) */}
+      {loading ? (
+        <LoadingState message="Loading..." />
+      ) : works.length === 0 ? (
+        <div style={{
+          padding: '40px 20px',
+          textAlign: 'center',
+          backgroundColor: '#FFFFFF',
+          borderRadius: '12px',
+          border: '1px solid #DBEAFE'
+        }}>
+          <FileText size={26} strokeWidth={1.5} color="#2563EB" style={{ marginBottom: '8px' }} />
+          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#64748B' }}>
+            No service requests found
           </div>
-        ) : jobs.length === 0 ? (
-          <div style={{ padding: '50px 20px', textAlign: 'center', color: '#64748B' }}>
-            <div style={{ fontSize: '2rem', marginBottom: '8px' }}>✨</div>
-            <div style={{ fontWeight: 700, fontSize: '1rem', color: '#0F172A' }}>No complaints found</div>
-            <div style={{ fontSize: '0.82rem', marginTop: '4px' }}>
-              {statusFilter !== 'ALL' ? 'No complaints match the selected filter.' : 'All assigned work is up to date!'}
-            </div>
-            {statusFilter !== 'ALL' && (
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ALL')}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {works.map((job) => {
+            const isInProgress = job.status === 'IN_PROGRESS';
+            const isOnHold = job.status === 'ON_HOLD';
+            const isCompleted = job.status === 'COMPLETED' || job.status === 'VERIFIED';
+            const isAssigned = job.status === 'ASSIGNED' || job.status === 'PENDING';
+            const imageUrl = getCardImage(job);
+
+            return (
+              <div
+                key={job.id}
+                onClick={() => navigate(`/Works/${job.id}`)}
                 style={{
-                  marginTop: '14px',
-                  padding: '6px 16px',
-                  borderRadius: '20px',
-                  backgroundColor: '#2563EB',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '12px',
+                  border: `1.5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : '#BFDBFE')}`,
+                  borderLeft: `5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isCompleted ? '#059669' : '#3B82F6'))}`,
+                  padding: '16px 18px',
+                  boxShadow: isInProgress ? '0 6px 20px rgba(37, 99, 235, 0.12)' : '0 2px 8px rgba(37, 99, 235, 0.05)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#2563EB';
+                  e.currentTarget.style.borderLeftColor = isInProgress ? '#1D4ED8' : '#2563EB';
+                  e.currentTarget.style.boxShadow = '0 6px 20px rgba(37, 99, 235, 0.14)';
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : '#BFDBFE');
+                  e.currentTarget.style.borderLeftColor = isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isCompleted ? '#059669' : '#3B82F6'));
+                  e.currentTarget.style.boxShadow = isInProgress ? '0 6px 20px rgba(37, 99, 235, 0.12)' : '0 2px 8px rgba(37, 99, 235, 0.05)';
+                  e.currentTarget.style.transform = 'translateY(0)';
                 }}
               >
-                Show All Complaints
-              </button>
-            )}
-          </div>
-        ) : viewMode === 'cards' ? (
-          /* ======================================================== */
-          /* CARDS VIEW (Requested layout for easy worker navigation) */
-          /* ======================================================== */
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))',
-            gap: '14px',
-            padding: '16px',
-            backgroundColor: isDark ? '#0B0F19' : '#F8FAFC'
-          }}>
-            {jobs.map(job => {
-              const isPending = job.status === 'ASSIGNED' || job.status === 'PENDING';
-              const isInProgress = job.status === 'IN_PROGRESS';
-              const isCompleted = job.status === 'COMPLETED' || job.status === 'VERIFIED';
+                {/* 1. TOP CLASSIFIED META STRIP */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    {/* Docket ID */}
+                    <span style={{
+                      fontFamily: 'monospace',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '5px',
+                      backgroundColor: '#EFF6FF',
+                      color: '#2563EB',
+                      border: '1px solid #BFDBFE'
+                    }}>
+                      {job.displayId || job.id}
+                    </span>
 
-              return (
-                <div
-                  key={job.id}
-                  onClick={() => navigate(`/jobs/${job.id}`)}
-                  style={{
-                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    border: `1.5px solid ${isDark ? '#334155' : '#DBEAFE'}`,
-                    borderRadius: '14px',
-                    padding: '14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    boxShadow: isDark ? '0 2px 6px rgba(0, 0, 0, 0.3)' : '0 2px 6px rgba(37, 99, 235, 0.04)',
-                    transition: 'all 0.2s ease',
-                    cursor: 'pointer',
-                    position: 'relative'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-3px)';
-                    e.currentTarget.style.boxShadow = isDark ? '0 10px 20px rgba(0, 0, 0, 0.45)' : '0 10px 20px rgba(37, 99, 235, 0.12)';
-                    e.currentTarget.style.borderColor = isDark ? '#60A5FA' : '#93C5FD';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'none';
-                    e.currentTarget.style.boxShadow = isDark ? '0 2px 6px rgba(0, 0, 0, 0.3)' : '0 2px 6px rgba(37, 99, 235, 0.04)';
-                    e.currentTarget.style.borderColor = isDark ? '#334155' : '#DBEAFE';
-                  }}
-                >
-                  <div>
-                    {/* Top Row: Category Tag, ID Chip, and Status Pill */}
-                    <div style={{
-                      display: 'flex',
+                    {/* Gate Entry OTP */}
+                    <span style={{
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '8px',
-                      gap: '4px'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
-                        {/* ID Chip */}
-                        <span style={{
-                          fontFamily: 'monospace',
-                          fontWeight: 800,
-                          fontSize: '0.8rem',
-                          color: isDark ? '#60A5FA' : '#2563EB',
-                          backgroundColor: isDark ? '#0F172A' : '#EFF6FF',
-                          padding: '2px 6px',
-                          borderRadius: '6px',
-                          border: `1px solid ${isDark ? '#334155' : '#DBEAFE'}`,
-                          whiteSpace: 'nowrap'
-                        }}>
-                          {job.displayId || job.id}
-                        </span>
+                      gap: '4px',
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      fontFamily: 'monospace',
+                      padding: '2px 8px',
+                      borderRadius: '5px',
+                      backgroundColor: '#EFF6FF',
+                      border: '1px solid #BFDBFE',
+                      color: '#1D4ED8'
+                    }} title="Show OTP to Security Guard at gate">
+                      <KeyRound size={11} strokeWidth={1.5} color="#2563EB" />
+                      <span>OTP: {job.gateEntryOtp || '4892'}</span>
+                    </span>
 
-                        {/* Category Icon */}
-                        {job.serviceCategory && (
-                          <span title={job.serviceCategory} style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '2px 5px',
-                            borderRadius: '6px',
-                            backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                            color: isDark ? '#94A3B8' : '#475569'
-                          }}>
-                            {getCategoryIcon(job.serviceCategory)}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Status Badge */}
-                      {isPending && (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          padding: '2px 7px',
-                          borderRadius: '16px',
-                          backgroundColor: isDark ? 'rgba(217, 119, 6, 0.2)' : '#FEF3C7',
-                          color: isDark ? '#FBBF24' : '#D97706',
-                          fontWeight: 700,
-                          fontSize: '0.7rem',
-                          border: `1px solid ${isDark ? '#78350F' : '#FDE68A'}`,
-                          whiteSpace: 'nowrap'
-                        }}>
-                          <Clock size={10} />
-                          <span>Pending</span>
-                        </span>
-                      )}
-                      {isInProgress && (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          padding: '2px 7px',
-                          borderRadius: '16px',
-                          backgroundColor: isDark ? 'rgba(37, 99, 235, 0.2)' : '#DBEAFE',
-                          color: isDark ? '#60A5FA' : '#1D4ED8',
-                          fontWeight: 700,
-                          fontSize: '0.7rem',
-                          border: `1px solid ${isDark ? '#1E3A8A' : '#BFDBFE'}`,
-                          whiteSpace: 'nowrap'
-                        }}>
-                          <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#3B82F6', display: 'inline-block' }} />
-                          <span>In Progress</span>
-                        </span>
-                      )}
-                      {isCompleted && (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          padding: '2px 7px',
-                          borderRadius: '16px',
-                          backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#D1FAE5',
-                          color: isDark ? '#34D399' : '#059669',
-                          fontWeight: 700,
-                          fontSize: '0.7rem',
-                          border: `1px solid ${isDark ? '#064E3B' : '#A7F3D0'}`,
-                          whiteSpace: 'nowrap'
-                        }}>
-                          <CheckCircle2 size={10} />
-                          <span>Completed</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Priority Bar if Urgent or High */}
-                    {job.priority && (
-                      <div style={{ marginBottom: '6px' }}>
-                        <span style={{
-                          fontSize: '0.66rem',
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: '10px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          backgroundColor: job.priority === 'URGENT' 
-                            ? (isDark ? 'rgba(220, 38, 38, 0.2)' : '#FEE2E2') 
-                            : job.priority === 'HIGH' 
-                              ? (isDark ? 'rgba(217, 119, 6, 0.2)' : '#FEF3C7') 
-                              : (isDark ? '#0F172A' : '#F1F5F9'),
-                          color: job.priority === 'URGENT' ? '#EF4444' : job.priority === 'HIGH' ? '#F59E0B' : (isDark ? '#94A3B8' : '#64748B')
-                        }}>
-                          {job.priority === 'URGENT' && <AlertTriangle size={10} />}
-                          {job.priority === 'HIGH' && <AlertTriangle size={10} />}
-                          <span>{job.priority} Priority</span>
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Complaint Issue Title */}
-                    <h4 style={{
-                      fontSize: '0.9rem',
-                      fontWeight: 700,
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                      margin: '0 0 8px 0',
-                      lineHeight: 1.3,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      minHeight: '2.4em'
-                    }}>
-                      {job.complaintTitle}
-                    </h4>
-
-                    {/* Location Card Box */}
-                    <div style={{
-                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      border: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-                      borderRadius: '8px',
-                      padding: '6px 8px',
-                      marginBottom: '6px'
-                    }}>
-                      <div style={{
-                        display: 'flex',
+                    {/* Priority - Only Urgent */}
+                    {job.priority === 'URGENT' && (
+                      <span style={{
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '5px',
-                        fontSize: '0.76rem',
-                        color: isDark ? '#E2E8F0' : '#1E293B',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
+                        gap: '3px',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: '5px',
+                        backgroundColor: '#FEE2E2',
+                        color: '#DC2626',
+                        border: '1px solid #FECACA'
                       }}>
-                        <MapPin size={13} color="#3B82F6" style={{ flexShrink: 0 }} />
-                        <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {job.property?.name || 'Property'}
-                          {job.property?.unit && ` • ${job.property.unit}`}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Resident Info Box */}
-                    {job.resident?.name && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        fontSize: '0.72rem',
-                        color: isDark ? '#94A3B8' : '#64748B',
-                        marginBottom: '10px',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}>
-                        <User size={12} color={isDark ? '#94A3B8' : '#64748B'} style={{ flexShrink: 0 }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          Resident: <strong style={{ color: isDark ? '#CBD5E1' : '#334155' }}>{job.resident.name}</strong>
-                        </span>
-                      </div>
+                        <AlertTriangle size={10} strokeWidth={1.5} />
+                        <span>Urgent</span>
+                      </span>
                     )}
                   </div>
 
-                  {/* Card Action Button */}
-                  <div style={{
-                    marginTop: 'auto',
-                    paddingTop: '8px',
-                    borderTop: `1px solid ${isDark ? '#334155' : '#EFF6FF'}`
-                  }}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/jobs/${job.id}`);
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '8px 0',
-                        borderRadius: '16px',
-                        backgroundColor: '#2563EB',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
-                        transition: 'all 0.15s ease'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = '#1D4ED8';
-                        e.currentTarget.style.transform = 'translateY(-1px)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = '#2563EB';
-                        e.currentTarget.style.transform = 'none';
-                      }}
-                    >
-                      <span>View & Update</span>
-                      <ChevronRight size={14} />
-                    </button>
+                  {/* Status Pill */}
+                  <div>
+                    {isAssigned && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2563EB', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#EFF6FF', padding: '3px 9px', borderRadius: '12px', border: '1px solid #BFDBFE' }}>
+                        <Clock size={11} strokeWidth={1.5} />
+                        <span>Pending</span>
+                      </span>
+                    )}
+                    {isInProgress && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#2563EB', padding: '3px 10px', borderRadius: '12px', boxShadow: '0 2px 6px rgba(37,99,235,0.3)' }}>
+                        <PlayCircle size={11} strokeWidth={1.5} color="#FFFFFF" />
+                        <span>● In-Progress</span>
+                      </span>
+                    )}
+                    {isOnHold && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#B45309', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#FEF3C7', padding: '3px 9px', borderRadius: '12px', border: '1px solid #FCD34D' }}>
+                        <PauseCircle size={11} strokeWidth={1.5} />
+                        <span>On Hold</span>
+                      </span>
+                    )}
+                    {isCompleted && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#D1FAE5', padding: '3px 9px', borderRadius: '12px', border: '1px solid #A7F3D0' }}>
+                        <CheckCircle2 size={11} strokeWidth={1.5} />
+                        <span>Completed</span>
+                      </span>
+                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* ======================================================== */
-          /* TABLE VIEW (Exact layout matching mockup)                */
-          /* ======================================================== */
-          <div style={{ overflowX: 'auto', backgroundColor: isDark ? '#1E293B' : '#FFFFFF', padding: '8px 16px 16px 16px' }}>
-            <table style={{
-              width: '100%',
-              borderCollapse: 'separate',
-              borderSpacing: '0 6px',
-              textAlign: 'left',
-              fontSize: '0.88rem'
-            }}>
-              <thead>
-                <tr style={{
-                  backgroundColor: isDark ? '#0F172A' : '#EBF3FB',
-                  color: isDark ? '#94A3B8' : '#64748B',
-                  fontSize: '0.74rem',
-                  fontWeight: 800,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase'
-                }}>
-                  <th style={{ padding: '14px 20px', borderTopLeftRadius: '8px', borderBottomLeftRadius: '8px' }}>ID</th>
-                  <th style={{ padding: '14px 20px' }}>SERVICE</th>
-                  <th style={{ padding: '14px 20px' }}>RESIDENT</th>
-                  <th style={{ padding: '14px 20px' }}>FLAT</th>
-                  <th style={{ padding: '14px 20px' }}>TECHNICIAN</th>
-                  <th style={{ padding: '14px 20px', borderTopRightRadius: '8px', borderBottomRightRadius: '8px' }}>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((job, idx) => {
-                  const isPending = job.status === 'ASSIGNED' || job.status === 'PENDING';
-                  const isInProgress = job.status === 'IN_PROGRESS';
-                  const isCompleted = job.status === 'COMPLETED' || job.status === 'VERIFIED';
-                  const resident = getResidentInfo(job, idx);
-                  const technician = getTechnicianInfo(job, idx);
 
-                  return (
-                    <tr
-                      key={job.id}
-                      onClick={() => navigate(`/jobs/${job.id}`)}
+                {/* 2. MAIN SECTION: IMAGE + MAIN POINT + FLAT & APARTMENT CLEAR + WHEN TO GO DATE & TIME */}
+                <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
+
+                  {/* 1. THE ONLY IMAGE (Prominent Preview Frame) */}
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPreviewImage({ url: imageUrl, title: job.complaintTitle, id: job.displayId || job.id });
+                    }}
+                    style={{
+                      position: 'relative',
+                      width: '165px',
+                      minWidth: '165px',
+                      height: '115px',
+                      borderRadius: '10px',
+                      overflow: 'hidden',
+                      border: '1.5px solid #DBEAFE',
+                      backgroundColor: '#F8FAFC',
+                      flexShrink: 0,
+                      cursor: 'pointer'
+                    }}
+                    title="Click to expand high-resolution preview"
+                  >
+                    <img
+                      src={imageUrl}
+                      alt={job.complaintTitle}
                       style={{
-                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                        borderBottom: `1px solid ${isDark ? '#334155' : '#F1F5F9'}`,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        transition: 'transform 0.2s ease'
                       }}
-                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = isDark ? '#1E293B' : '#F8FAFC'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = isDark ? '#0F172A' : '#FFFFFF'}
-                    >
-                      {/* ID */}
-                      <td style={{ padding: '14px 20px' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '3px 9px',
-                          borderRadius: '6px',
-                          border: `1.5px solid ${isDark ? '#475569' : '#CBD5E1'}`,
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          color: isDark ? '#E2E8F0' : '#475569',
-                          fontFamily: 'monospace',
-                          fontSize: '0.82rem',
-                          fontWeight: 700
-                        }}>
-                          {getTicketId(job, idx)}
-                        </span>
-                      </td>
+                      onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.04)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                    />
+                    
+                    {/* Floating Zoom Badge */}
+                    <div style={{
+                      position: 'absolute',
+                      bottom: '4px',
+                      right: '4px',
+                      backgroundColor: 'rgba(15, 23, 42, 0.78)',
+                      backdropFilter: 'blur(4px)',
+                      color: '#FFFFFF',
+                      borderRadius: '6px',
+                      padding: '2px 6px',
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }}>
+                      <Maximize2 size={10} strokeWidth={1.5} />
+                      <span>Zoom</span>
+                    </div>
+                  </div>
 
-                      {/* SERVICE */}
-                      <td style={{ padding: '14px 20px', color: isDark ? '#F8FAFC' : '#1E293B', fontWeight: 600 }}>
-                        {getServiceLabel(job)}
-                      </td>
+                  {/* 2. CORE DETAILS: FLAT & APARTMENT CLEAR + MAIN POINT + WHEN TO GO */}
+                  <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    
+                    {/* FLAT & APARTMENT NAME (CLEAR & PROMINENT) */}
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.86rem',
+                      fontWeight: 800,
+                      color: '#1E40AF',
+                      backgroundColor: '#EFF6FF',
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid #BFDBFE',
+                      width: 'fit-content'
+                    }}>
+                      <MapPin size={14} strokeWidth={2} color="#2563EB" />
+                      <span>{job.property?.unit || 'Flat Unit'} · {job.property?.name || 'Apartment Name'}</span>
+                    </div>
 
-                      {/* RESIDENT */}
-                      <td style={{ padding: '14px 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <div style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            backgroundColor: resident.bg,
-                            color: '#FFFFFF',
-                            fontWeight: 800,
-                            fontSize: '0.72rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                          }}>
-                            {resident.initials}
-                          </div>
-                          <span style={{ fontWeight: 600, color: isDark ? '#F8FAFC' : '#1E293B', fontSize: '0.86rem' }}>
-                            {resident.name}
-                          </span>
-                        </div>
-                      </td>
+                    {/* MAIN POINT (COMPLAINT TITLE) */}
+                    <h3 style={{
+                      fontSize: '1.02rem',
+                      fontWeight: 800,
+                      margin: 0,
+                      color: '#0F172A',
+                      lineHeight: 1.35
+                    }}>
+                      {job.complaintTitle}
+                    </h3>
 
-                      {/* FLAT */}
-                      <td style={{ padding: '14px 20px', color: isDark ? '#94A3B8' : '#475569', fontSize: '0.86rem', fontWeight: 500 }}>
-                        {getFlatInfo(job, idx)}
-                      </td>
+                    {/* WHEN TO GO DATE AND TIME (CLEAR) */}
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.8rem',
+                      fontWeight: 800,
+                      color: '#166534',
+                      backgroundColor: '#F0FDF4',
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid #BBF7D0',
+                      width: 'fit-content'
+                    }}>
+                      <CalendarClock size={14} strokeWidth={2} color="#16A34A" />
+                      <span>When to Go: {job.whenToGo || 'Today, Oct 21 · 10:30 AM'}</span>
+                    </div>
 
-                      {/* TECHNICIAN */}
-                      <td style={{ padding: '14px 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <div style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            backgroundColor: technician.bg,
-                            color: '#FFFFFF',
-                            fontWeight: 800,
-                            fontSize: '0.72rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                          }}>
-                            {technician.initials}
-                          </div>
-                          <span style={{ fontWeight: 600, color: isDark ? '#F8FAFC' : '#1E293B', fontSize: '0.86rem' }}>
-                            {technician.name}
-                          </span>
-                        </div>
-                      </td>
+                  </div>
+                </div>
 
-                      {/* STATUS */}
-                      <td style={{ padding: '14px 20px' }}>
-                        {isPending && (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '4px 12px',
-                            borderRadius: '20px',
-                            backgroundColor: isDark ? 'rgba(217, 119, 6, 0.15)' : '#FFF7ED',
-                            color: '#D97706',
-                            fontWeight: 700,
-                            fontSize: '0.78rem'
-                          }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />
-                            <span>Pending</span>
-                          </span>
-                        )}
-                        {isInProgress && (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '4px 12px',
-                            borderRadius: '20px',
-                            backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#F5F3FF',
-                            color: '#6366F1',
-                            fontWeight: 700,
-                            fontSize: '0.78rem'
-                          }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6366F1' }} />
-                            <span>In Progress</span>
-                          </span>
-                        )}
-                        {isCompleted && (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '4px 12px',
-                            borderRadius: '20px',
-                            backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#F0FDF4',
-                            color: '#16A34A',
-                            fontWeight: 700,
-                            fontSize: '0.78rem'
-                          }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-                            <span>Completed</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                {/* 3. BOTTOM ACTION STRIP (WITH HIGH-VISIBILITY BOLD ARROW) */}
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderTop: '1px solid #EFF6FF',
+                  paddingTop: '10px',
+                  gap: '8px',
+                  flexWrap: 'wrap'
+                }}>
+                  <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>
+                    Official Docket #{job.displayId || job.id}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/Works/${job.id}`);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '7px 16px',
+                      borderRadius: '8px',
+                      backgroundColor: '#2563EB',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      fontSize: '0.8rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#1D4ED8';
+                      e.currentTarget.style.boxShadow = '0 4px 14px rgba(37, 99, 235, 0.42)';
+                      e.currentTarget.style.transform = 'translateX(2px)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = '#2563EB';
+                      e.currentTarget.style.boxShadow = '0 2px 8px rgba(37, 99, 235, 0.3)';
+                      e.currentTarget.style.transform = 'translateX(0)';
+                    }}
+                  >
+                    <span>View Details & Status</span>
+                    <ArrowRight size={16} strokeWidth={2.5} color="#FFFFFF" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* FULLSIZE IMAGE MODAL */}
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(10, 18, 36, 0.75)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 110,
+            padding: '20px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '12px',
+              maxWidth: '540px',
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+              border: '1px solid #DBEAFE'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #DBEAFE' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F172A' }}>
+                {previewImage.id} · Issue Photo
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748B' }}
+              >
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+            <img
+              src={previewImage.url}
+              alt={previewImage.title}
+              style={{ width: '100%', maxHeight: '400px', objectFit: 'contain', backgroundColor: '#F8FAFC' }}
+            />
+            <div style={{ padding: '8px 14px', fontSize: '0.78rem', color: '#475569' }}>
+              {previewImage.title}
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
     </div>
   );

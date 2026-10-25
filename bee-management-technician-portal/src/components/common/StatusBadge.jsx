@@ -20,7 +20,7 @@ export default function StatusBadge({ status }) {
       return (
         <span className="badge badge-status-assigned">
           <Clock size={12} />
-          <span>Assigned</span>
+          <span>Pending</span>
         </span>
       );
 

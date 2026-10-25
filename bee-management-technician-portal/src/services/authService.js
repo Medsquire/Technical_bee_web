@@ -54,23 +54,22 @@ export const ROLE_ACCOUNTS = {
     employeeNumber: 'EMP-EL04',
     description: 'Handle electrical requests',
     status: 'ACTIVE'
-  },
-  ADMIN: {
-    _id: 'usr_admin_05',
-    technicianId: 'ADM-01',
-    name: 'Marcus Wright',
-    role: 'ADMIN',
-    roleTitle: 'Admin',
-    roleCategory: 'All',
-    phone: '+1-555-0100',
-    email: 'admin@bee.community',
-    employeeNumber: 'EMP-ADM01',
-    description: 'Manage all requests & users',
-    status: 'ACTIVE'
   }
 };
 
 const DEFAULT_MOCK_USER = ROLE_ACCOUNTS.WATER_WORKER;
+
+function getTechnicianAccount(user) {
+  const role = user?.role;
+  if (role && ROLE_ACCOUNTS[role]) return ROLE_ACCOUNTS[role];
+
+  const category = `${user?.roleCategory || ''} ${user?.roleTitle || ''}`.toLowerCase();
+  if (category.includes('plumb')) return ROLE_ACCOUNTS.PLUMBER;
+  if (category.includes('electrician') || category.includes('electrical')) return ROLE_ACCOUNTS.ELECTRICIAN;
+  if (category.includes('electricity') || category.includes('power')) return ROLE_ACCOUNTS.ELECTRICITY_WORKER;
+  if (category.includes('water')) return ROLE_ACCOUNTS.WATER_WORKER;
+  return null;
+}
 
 export const authService = {
   // Login directly with role credentials
@@ -91,14 +90,22 @@ export const authService = {
           password
         });
         if (response.success && response.data?.token) {
+          const technicianAccount = getTechnicianAccount(response.data.user);
+          if (!technicianAccount) {
+            throw new Error('This portal is for technician accounts with an assigned trade.');
+          }
           api.setToken(response.data.token);
-          const userData = { ...roleAccount, ...response.data.user };
+          const userData = { ...technicianAccount, ...response.data.user, role: technicianAccount.role };
           api.setUser(userData);
           return { success: true, user: userData, source: 'backend' };
         }
       }
     } catch (e) {
-      if (!isMockEnabled) throw e;
+      if (!isMockEnabled || api.backendAvailable || e.message.includes('technician accounts')) throw e;
+    }
+
+    if (password !== 'password123') {
+      throw new Error('Invalid credentials. Please check your technician password.');
     }
 
     // Set local authenticated session for the selected role
@@ -110,29 +117,13 @@ export const authService = {
   async login(identifier, password, rememberMe = false) {
     const cleanId = (identifier || '').trim();
 
-    // Check if identifier is a role key
-    if (ROLE_ACCOUNTS[cleanId]) {
-      return this.loginWithRole(cleanId, password, rememberMe);
-    }
-
-    // Try finding by phone or email in known role accounts (including @beeproperty.com alias)
+    // Administrator accounts are not permitted in the technician portal.
     const lowerId = cleanId.toLowerCase();
-    if (lowerId === 'admin@beeproperty.com' || lowerId === 'admin@bee.community') {
-      return this.loginWithRole('ADMIN', password, rememberMe);
-    }
-    if (lowerId.includes('water')) {
-      return this.loginWithRole('WATER_WORKER', password, rememberMe);
-    }
-    if (lowerId.includes('plumb')) {
-      return this.loginWithRole('PLUMBER', password, rememberMe);
-    }
-    if (lowerId.includes('electrician')) {
-      return this.loginWithRole('ELECTRICIAN', password, rememberMe);
-    }
-    if (lowerId.includes('power') || lowerId.includes('electricity')) {
-      return this.loginWithRole('ELECTRICITY_WORKER', password, rememberMe);
+    if (lowerId === 'admin' || lowerId.startsWith('admin@') || lowerId === '+1-555-0100') {
+      throw new Error('This portal is for technician accounts only.');
     }
 
+    // Resolve mock accounts only by their registered email or phone.
     const matchedRole = Object.values(ROLE_ACCOUNTS).find(
       acc => acc.phone === cleanId || acc.email.toLowerCase() === lowerId
     );
@@ -153,11 +144,12 @@ export const authService = {
 
         const response = await api.post('/auth/login', loginPayload);
         if (response.success && response.data?.token) {
+          const technicianAccount = getTechnicianAccount(response.data.user);
+          if (!technicianAccount) {
+            throw new Error('This portal is for technician accounts with an assigned trade.');
+          }
           api.setToken(response.data.token);
-          const userData = {
-            ...DEFAULT_MOCK_USER,
-            ...response.data.user
-          };
+          const userData = { ...technicianAccount, ...response.data.user, role: technicianAccount.role };
           api.setUser(userData);
           return { success: true, user: userData, source: 'backend' };
         }
@@ -167,22 +159,8 @@ export const authService = {
       console.warn('Backend login unavailable, falling back to local verification:', apiError.message);
     }
 
-    // 2. Dev Mock Fallback
     if (isMockEnabled) {
-      const digits = cleanId.replace(/\D/g, '');
-      const validPasswords = ['password123', 'admin123', 'tech123'];
-
-      if ((digits.length >= 7 || cleanId.includes('@')) && (validPasswords.includes(password) || password.length >= 6)) {
-        const mockUser = {
-          ...DEFAULT_MOCK_USER,
-          phone: cleanId
-        };
-        api.setToken('mock_jwt_token_tech_session_valid');
-        api.setUser(mockUser);
-        return { success: true, user: mockUser, source: 'mock' };
-      }
-
-      throw new Error('Invalid credentials. Please select your authorized role or check phone number.');
+      throw new Error('No technician account found for this email or phone number. Use your assigned technician account.');
     }
 
     throw new Error('Authentication server is currently unavailable.');

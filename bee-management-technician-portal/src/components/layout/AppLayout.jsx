@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import MobileNavigation from './MobileNavigation';
 import ConfirmationDialog from '../common/ConfirmationDialog';
 import GatePassModal from '../gatePass/GatePassModal';
 import SupervisorModal from '../common/SupervisorModal';
@@ -28,11 +29,11 @@ export default function AppLayout() {
   const activeGatePass = MOCK_GATE_PASSES['GP-2026-0891'] || Object.values(MOCK_GATE_PASSES)[0];
 
   return (
-    <div style={{
+    <div className="layout-shell" style={{
       display: 'flex',
       minHeight: '100vh',
-      backgroundColor: isDark ? '#0B0F19' : '#F5F9FF',
-      color: isDark ? '#F8FAFC' : '#0F172A',
+      backgroundColor: '#F5F9FF',
+      color: '#0F172A',
       transition: 'background-color 0.2s ease',
       fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
@@ -44,7 +45,7 @@ export default function AppLayout() {
       />
 
       {/* 2. Main Content Viewport */}
-      <div style={{
+      <div className="app-main" style={{
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
@@ -55,7 +56,7 @@ export default function AppLayout() {
         <Header onLogoutClick={() => setShowLogoutConfirm(true)} />
 
         {/* Content Outlet */}
-        <main style={{
+        <main className="app-content" style={{
           flex: 1,
           padding: '24px 32px 40px 32px',
           maxWidth: '1680px',
@@ -65,6 +66,8 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <MobileNavigation />
 
       {/* Official Gate Pass Modal */}
       <GatePassModal

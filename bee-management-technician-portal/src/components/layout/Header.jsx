@@ -1,191 +1,107 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Bell, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { useNotifications } from '../../context/NotificationContext';
 
-export default function Header({ onLogoutClick }) {
+export default function Header() {
   const { user } = useAuth();
-  const { theme, toggleTheme, isDark } = useTheme ? useTheme() : { isDark: false };
-  const { unreadCount } = useNotifications ? useNotifications() : { unreadCount: 2 };
   const navigate = useNavigate();
   const location = useLocation();
 
   const userInitials = user?.name
     ? user.name
-        .split(' ')
-        .map(n => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase()
     : 'RK';
 
   const displayName = user?.name || 'Raju Kumar';
 
   const getBreadcrumbTitle = () => {
-    if (location.pathname === '/jobs') return 'Jobs';
-    if (location.pathname === '/history') return 'Job History';
+    if (location.pathname === '/Works') return 'Works';
+    if (location.pathname === '/history') return 'History';
     if (location.pathname === '/notifications') return 'Notifications';
-    if (location.pathname === '/profile') return 'My Profile';
-    if (location.pathname.startsWith('/jobs/')) return 'Job Details';
-    return 'Dashboard';
+    if (location.pathname === '/profile') return 'Profile';
+    if (location.pathname.startsWith('/Works/')) return 'Job Details';
+    return 'Requests';
   };
 
   return (
-    <header style={{
-      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-      color: isDark ? '#F8FAFC' : '#0F172A',
-      height: '62px',
+    <header className="app-topbar" style={{
+      background: 'rgba(37, 99, 235, 0.92)',
+      backdropFilter: 'blur(12px)',
+      WebkitBackdropFilter: 'blur(12px)',
+      color: '#FFFFFF',
+      height: '54px',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '0 32px',
-      borderBottom: `1px solid ${isDark ? '#1E293B' : '#E2E8F0'}`,
+      padding: '0 24px',
+      borderBottom: '1px solid rgba(255, 255, 255, 0.18)',
       position: 'sticky',
       top: 0,
       zIndex: 40,
       boxSizing: 'border-box',
-      transition: 'background-color 0.2s ease, border-color 0.2s ease'
+      boxShadow: '0 4px 16px rgba(37, 99, 235, 0.15)'
     }}>
       {/* Left: Breadcrumbs */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <span 
+      <div className="topbar-breadcrumbs" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span
+          className="topbar-brand-label"
           onClick={() => navigate('/')}
           style={{
-            fontSize: '0.85rem',
-            color: isDark ? '#94A3B8' : '#64748B',
-            fontWeight: 500,
-            cursor: 'pointer'
+            fontSize: '0.84rem',
+            color: '#FFFFFF',
+            fontWeight: 800,
+            cursor: 'pointer',
+            letterSpacing: '0.02em'
           }}
         >
-          BEE Technician Portal
+          BEE Service
         </span>
-        <span style={{
-          fontSize: '0.85rem',
-          color: isDark ? '#64748B' : '#94A3B8',
+        <span className="topbar-separator" style={{
+          fontSize: '0.8rem',
+          color: 'rgba(255, 255, 255, 0.6)',
           margin: '0 2px'
         }}>
           /
         </span>
-        <span style={{
-          fontSize: '0.88rem',
-          color: isDark ? '#F8FAFC' : '#0F172A',
-          fontWeight: 800
+        <span className="topbar-page-title" style={{
+          fontSize: '0.84rem',
+          color: 'rgba(255, 255, 255, 0.95)',
+          fontWeight: 600
         }}>
           {getBreadcrumbTitle()}
         </span>
       </div>
 
-      {/* Right Controls: Notifications Bell, Dark Mode Toggle, User Profile Pill */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        
-        {/* 1. Notification Bell Button with Red Unread Badge */}
+      {/* Right Controls: User Profile */}
+      <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+
+        {/* User Profile Pill Button (Glass blur effect) */}
         <button
           type="button"
-          onClick={() => navigate('/notifications')}
-          title={`Notifications (${unreadCount || 2} unread)`}
-          aria-label="View notifications"
-          style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '38px',
-            height: '38px',
-            borderRadius: '10px',
-            backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
-            border: `1px solid ${isDark ? 'rgba(245, 158, 11, 0.3)' : '#FEF3C7'}`,
-            color: '#D97706',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'scale(1.05)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'none';
-          }}
-        >
-          <Bell size={17} color="#D97706" />
-          {/* Red unread count badge */}
-          <span style={{
-            position: 'absolute',
-            bottom: '-4px',
-            fontSize: '0.65rem',
-            fontWeight: 800,
-            color: '#DC2626',
-            lineHeight: 1
-          }}>
-            {unreadCount || 2}
-          </span>
-        </button>
-
-        {/* 2. Dark Mode / Contrast Toggle Button */}
-        {toggleTheme && (
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              border: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-              color: isDark ? '#FBBF24' : '#0F172A',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = '#2563EB';
-              e.currentTarget.style.transform = 'scale(1.05)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = isDark ? '#334155' : '#E2E8F0';
-              e.currentTarget.style.transform = 'none';
-            }}
-          >
-            {isDark ? (
-              <Sun size={17} color="#FBBF24" />
-            ) : (
-              /* Half moon / contrast icon matching mockup */
-              <div style={{
-                width: '16px',
-                height: '16px',
-                borderRadius: '50%',
-                border: '1.5px solid #0F172A',
-                background: 'linear-gradient(90deg, #0F172A 50%, transparent 50%)',
-                boxSizing: 'border-box'
-              }} />
-            )}
-          </button>
-        )}
-
-        {/* 3. User Profile Pill Button */}
-        <div
+          className="topbar-profile"
           onClick={() => navigate('/profile')}
+          aria-label={`My Profile: ${displayName}`}
           title="My Profile"
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-            border: `1.5px solid ${isDark ? '#334155' : '#E2E8F0'}`,
-            borderRadius: '24px',
-            padding: '4px 14px 4px 5px',
+            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+            border: '1px solid rgba(255, 255, 255, 0.25)',
+            borderRadius: '20px',
+            padding: '3px 12px 3px 4px',
             cursor: 'pointer',
             transition: 'all 0.15s ease'
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#2563EB';
+            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.25)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = isDark ? '#334155' : '#E2E8F0';
+            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.15)';
           }}
         >
           {/* Avatar Circle with initials */}
@@ -193,8 +109,8 @@ export default function Header({ onLogoutClick }) {
             width: '26px',
             height: '26px',
             borderRadius: '50%',
-            backgroundColor: '#2563EB',
-            color: '#FFFFFF',
+            backgroundColor: '#FFFFFF',
+            color: '#2563EB',
             fontSize: '0.72rem',
             fontWeight: 800,
             display: 'flex',
@@ -205,15 +121,14 @@ export default function Header({ onLogoutClick }) {
             {userInitials}
           </div>
 
-          {/* User Name */}
-          <span style={{
-            fontSize: '0.84rem',
+          <span className="topbar-user-name" style={{
+            fontSize: '0.78rem',
             fontWeight: 700,
-            color: isDark ? '#F8FAFC' : '#0F172A'
+            color: '#FFFFFF'
           }}>
             {displayName}
           </span>
-        </div>
+        </button>
 
       </div>
     </header>

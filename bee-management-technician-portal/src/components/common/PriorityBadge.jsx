@@ -1,49 +1,25 @@
 import React from 'react';
-import { AlertCircle, Flame, ArrowUp, ArrowDown } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 export default function PriorityBadge({ priority }) {
-  if (!priority) return null;
+  // Only Urgent is supported across the application (High, Medium, Low removed per requirements)
+  if (!priority || priority.toUpperCase() !== 'URGENT') return null;
 
-  const normalized = priority.toUpperCase();
-
-  switch (normalized) {
-    case 'URGENT':
-      return (
-        <span className="badge badge-priority-urgent">
-          <Flame size={12} />
-          <span>Urgent</span>
-        </span>
-      );
-
-    case 'HIGH':
-      return (
-        <span className="badge badge-priority-high">
-          <AlertCircle size={12} />
-          <span>High</span>
-        </span>
-      );
-
-    case 'MEDIUM':
-      return (
-        <span className="badge badge-priority-medium">
-          <ArrowUp size={12} />
-          <span>Medium</span>
-        </span>
-      );
-
-    case 'LOW':
-      return (
-        <span className="badge badge-priority-low">
-          <ArrowDown size={12} />
-          <span>Low</span>
-        </span>
-      );
-
-    default:
-      return (
-        <span className="badge badge-priority-medium">
-          <span>{priority}</span>
-        </span>
-      );
-  }
+  return (
+    <span style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '3px',
+      fontSize: '0.68rem',
+      fontWeight: 700,
+      padding: '2px 7px',
+      borderRadius: '4px',
+      backgroundColor: '#FEE2E2',
+      color: '#DC2626',
+      border: '1px solid #FECACA'
+    }}>
+      <AlertTriangle size={10} strokeWidth={1.5} />
+      <span>Urgent</span>
+    </span>
+  );
 }

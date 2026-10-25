@@ -41,26 +41,27 @@ The application adheres strictly to the white-and-blue property management desig
 The portal provides 14 screens and workflows:
 
 1. **Technician Login (`/login`)**:
-   - Phone-number-first authentication.
+   - Technician email or phone authentication; administrator accounts are not accepted.
    - Show/hide password toggle, remember-me support, password reset guidance.
    - Validation and network error resilience.
-   - Demo credentials: Phone `+1-555-0142`, Password `password123`.
+   - Local mock accounts (password `password123`): `water.worker@bee.community`, `power.worker@bee.community`, `plumber@bee.community`, and `electrician@bee.community`. The plumber account also accepts phone `+1-555-0142`.
+   - Each signed-in technician can view and update only work assigned to their trade.
 
 2. **Dashboard (`/`)**:
-   - Live summary stat cards: Assigned Jobs, Pending Start, In Progress, Completed/Verified, Overdue/Critical SLA.
+   - Live summary stat cards: Assigned Works, Pending Start, In Progress, Completed/Verified, Overdue/Critical SLA.
    - Urgent & high-priority assignment tracker.
    - Active work pipeline and today's schedule.
-   - Gate pass status alerts and jobs awaiting verification.
+   - Gate pass status alerts and Works awaiting verification.
 
-3. **My Jobs (`/jobs`)**:
-   - All jobs assigned by the agency with automatic synchronization.
+3. **My Works (`/Works`)**:
+   - Assigned work for the signed-in technician's trade with automatic synchronization.
    - Search by Job ID, complaint title, or property name.
    - Filters: status (`ASSIGNED`, `IN_PROGRESS`, `ON_HOLD`, `COMPLETED`, `VERIFIED`, `REWORK_REQUIRED`) and priority (`URGENT`, `HIGH`, `MEDIUM`, `LOW`).
    - Sorting: newest assigned, oldest assigned, nearest deadline.
    - Dual view modes: Responsive Card Grid and Compact High-Density Table.
    - Gate pass status badge on every job card.
 
-4. **Job Details (`/jobs/:id`)**:
+4. **Job Details (`/Works/:id`)**:
    - **Section A — Job Overview:** Job ID, complaint ID, full unedited resident complaint description, category, priority, status, SLA deadline, supervisor details.
    - **Section B — Gate Pass & Property Access:** Placed right after Job Overview. Shows pass number, validity dates, authorized gate, access instructions, and "View Pass" & "Download PDF" actions.
    - **Section C — Resident Information:** Authorized name, phone with direct Call button, email with Mail button, resident access notes.
@@ -71,34 +72,34 @@ The portal provides 14 screens and workflows:
    - **Section H — Work Timeline:** Chronological log of report, assignment, gate pass issuance, inspection, hold requests, and supervisor updates.
    - **Section I — Job Actions:** Contextual actions based strictly on current status (`Start Work`, `Add Update`, `Put On Hold`, `Message Supervisor`, `Complete Job`, `View Verification`).
 
-5. **Start Work & Inspection (`/jobs/:id/start-work`)**:
+5. **Start Work & Inspection (`/Works/:id/start-work`)**:
    - System start timestamp recording.
    - Technician preliminary diagnosis.
    - Initial observations and physical inspection notes.
    - Tools / specialist materials required.
    - Before-work photographic evidence uploader.
 
-6. **Work Progress Updates (`/jobs/:id/work-updates`)**:
+6. **Work Progress Updates (`/Works/:id/work-updates`)**:
    - Work stage selection (Teardown, Disassembly, Part Replacement, Testing, Cleaning, Final Verification).
    - Work performed and progress description.
    - Materials and consumables used tracking with optional authorized costs.
    - Stage progress photo uploads.
    - Historical updates log for the job.
 
-7. **Put On Hold / Report Blocker (`/jobs/:id/hold`)**:
+7. **Put On Hold / Report Blocker (`/Works/:id/hold`)**:
    - Reason categories (Parts unavailable, Access unavailable, Safety concern, Additional inspection needed, External dependency, Waiting for supervisor, Other).
    - Detailed explanation and next expected resolution action.
    - Photographic evidence of obstacle.
    - Alerts supervisor without canceling the assignment.
 
-8. **Message Supervisor (`/jobs/:id/message-supervisor`)**:
+8. **Message Supervisor (`/Works/:id/message-supervisor`)**:
    - Mandatory communication channel when blocked or requiring assistance.
    - Reason selector (Outside expertise, Specialist required, Tools/parts unavailable, Safety concern, Schedule conflict, Guidance needed, Other).
    - Message transmission with optional supporting photo and next available date.
    - Full conversation threading with supervisor replies and technician follow-up.
    - Policy enforcement: assignment remains active until authorized supervisor change.
 
-9. **Complete Job (`/jobs/:id/complete`)**:
+9. **Complete Job (`/Works/:id/complete`)**:
    - Work completed summary and final confirmed cause.
    - Detailed repair operations executed.
    - Consumed parts list with itemized quantities.
@@ -106,7 +107,7 @@ The portal provides 14 screens and workflows:
    - Pre-submission validation and confirmation dialog.
    - Transitions job to `Awaiting Verification`.
 
-10. **Verification Status (`/jobs/:id/verification`)**:
+10. **Verification Status (`/Works/:id/verification`)**:
     - Current verification state (`Awaiting Verification`, `Under Review`, `Verified`, `Rework Required`).
     - Verifier comments and quality inspection outcome.
     - If rework is required: allows technician to review inspector notes and open form to address corrections.
@@ -124,7 +125,7 @@ The portal provides 14 screens and workflows:
     - Sign out with confirmation dialog.
 
 13. **Job History (`/history`)**:
-    - Searchable and filterable archive of completed and verified service jobs.
+    - Searchable and filterable archive of completed and verified service Works.
     - Filters by property and final status.
     - Detailed drill-down into completion reports and timelines.
 

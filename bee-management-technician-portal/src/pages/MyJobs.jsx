@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Briefcase } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import JobCard from '../components/jobs/JobCard';
 import JobTable from '../components/jobs/JobTable';
 import SearchAndFilters from '../components/common/SearchAndFilters';
@@ -9,11 +9,11 @@ import LoadingState from '../components/common/LoadingState';
 import EmptyState from '../components/common/EmptyState';
 import ErrorState from '../components/common/ErrorState';
 
-export default function MyJobs() {
+export default function MyWorks() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') || 'ALL';
 
-  const [jobs, setJobs] = useState([]);
+  const [Works, setWorks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -23,26 +23,26 @@ export default function MyJobs() {
   const [sort, setSort] = useState('newest');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
-  const fetchJobs = async () => {
+  const fetchWorks = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await jobService.getAssignedJobs({
+      const data = await Workservice.getAssignedWorks({
         search,
         status,
         priority,
         sort
       });
-      setJobs(data);
+      setWorks(data);
     } catch (err) {
-      setError(err.message || 'Failed to retrieve assigned jobs.');
+      setError(err.message || 'Failed to retrieve assigned Works.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchJobs();
+    fetchWorks();
   }, [search, status, priority, sort]);
 
   const handleClearFilters = () => {
@@ -57,7 +57,7 @@ export default function MyJobs() {
     <div>
       <div className="page-header">
         <div className="page-title-group">
-          <h1>My Assigned Jobs</h1>
+          <h1>My Assigned Works</h1>
           <p>
             Agency-allocated work orders and service requests. Assignments are automatically synchronized.
           </p>
@@ -85,13 +85,13 @@ export default function MyJobs() {
 
       {/* Content Rendering */}
       {loading ? (
-        <LoadingState message="Synchronizing assigned jobs..." />
+        <LoadingState message="Synchronizing assigned Works..." />
       ) : error ? (
-        <ErrorState message={error} onRetry={fetchJobs} />
-      ) : jobs.length === 0 ? (
+        <ErrorState message={error} onRetry={fetchWorks} />
+      ) : Works.length === 0 ? (
         <EmptyState
           icon={Briefcase}
-          title="No jobs found matching criteria"
+          title="No Works found matching criteria"
           message="Try adjusting your search terms or clearing the status/priority filters."
           action={
             <button className="btn-secondary btn-sm" onClick={handleClearFilters}>
@@ -101,12 +101,12 @@ export default function MyJobs() {
         />
       ) : viewMode === 'grid' ? (
         <div className="job-cards-grid">
-          {jobs.map((job) => (
+          {Works.map((job) => (
             <JobCard key={job.id} job={job} />
           ))}
         </div>
       ) : (
-        <JobTable jobs={jobs} />
+        <JobTable Works={Works} />
       )}
     </div>
   );

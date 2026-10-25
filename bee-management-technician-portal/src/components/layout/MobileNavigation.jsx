@@ -1,45 +1,25 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, Bell, User } from 'lucide-react';
-import { useNotifications } from '../../context/NotificationContext';
+import { LayoutDashboard, User } from 'lucide-react';
 
 export default function MobileNavigation() {
-  const { unreadCount } = useNotifications();
-
   return (
     <nav className="mobile-nav-bar" aria-label="Mobile Navigation">
-      <div className="mobile-nav-items">
-        <NavLink 
-          to="/" 
-          end 
+      <div className="mobile-nav-items" style={{ display: 'flex', justifyContent: 'space-around' }}>
+        <NavLink
+          to="/"
+          end
           className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
         >
-          <LayoutDashboard size={20} />
-          <span>Dashboard</span>
+          <LayoutDashboard size={18} strokeWidth={1.5} />
+          <span>Requests</span>
         </NavLink>
 
-        <NavLink 
-          to="/jobs" 
+        <NavLink
+          to="/profile"
           className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
         >
-          <Briefcase size={20} />
-          <span>My Jobs</span>
-        </NavLink>
-
-        <NavLink 
-          to="/notifications" 
-          className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-        >
-          <Bell size={20} />
-          <span>Alerts</span>
-          {unreadCount > 0 && <span className="mobile-badge">{unreadCount}</span>}
-        </NavLink>
-
-        <NavLink 
-          to="/profile" 
-          className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-        >
-          <User size={20} />
+          <User size={18} strokeWidth={1.5} />
           <span>Profile</span>
         </NavLink>
       </div>

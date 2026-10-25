@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PauseCircle, ArrowLeft, AlertTriangle, AlertCircle, MessageSquare } from 'lucide-react';
-import { jobService } from '../services/jobService';
+import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
 
@@ -33,7 +33,7 @@ export default function PutOnHold() {
     async function loadJob() {
       try {
         setLoading(true);
-        const data = await jobService.getJobById(id);
+        const data = await Workservice.getJobById(id);
         setJob(data);
       } catch (err) {
         setError(err.message || 'Failed to load job');
@@ -55,14 +55,14 @@ export default function PutOnHold() {
 
     setSubmitting(true);
     try {
-      await jobService.putOnHold(id, {
+      await Workservice.putOnHold(id, {
         reason,
         explanation,
         nextAction,
         photos
       });
 
-      navigate(`/jobs/${id}`);
+      navigate(`/Works/${id}`);
     } catch (err) {
       setError(err.message || 'Failed to submit hold request.');
     } finally {
@@ -80,10 +80,10 @@ export default function PutOnHold() {
           <h1>Put On Hold / Report Blocker</h1>
           <p>Report an impediment or pause work for {job.id}. The assignment remains active until authorized supervisor change.</p>
         </div>
-        <button 
-          type="button" 
-          className="btn-outline btn-sm" 
-          onClick={() => navigate(`/jobs/${id}`)}
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          onClick={() => navigate(`/Works/${id}`)}
         >
           <ArrowLeft size={14} />
           <span>Return to Job Details</span>
@@ -106,7 +106,7 @@ export default function PutOnHold() {
         }}>
           <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
           <div>
-            <strong>Important Policy:</strong> Placing work on hold documents the blocker in the system and alerts Supervisor {job.supervisor?.name || 'David Vance'}. 
+            <strong>Important Policy:</strong> Placing work on hold documents the blocker in the system and alerts Supervisor {job.supervisor?.name || 'David Vance'}.
             This does <em>not</em> cancel or reject the job.
           </div>
         </div>
@@ -178,7 +178,7 @@ export default function PutOnHold() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate(`/jobs/${id}`)}
+              onClick={() => navigate(`/Works/${id}`)}
               disabled={submitting}
             >
               Cancel

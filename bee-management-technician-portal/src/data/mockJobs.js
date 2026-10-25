@@ -1,7 +1,7 @@
-// Development Mock Assigned Jobs for Community Service Portal
+// Development Mock Assigned Works for Community Service Portal
 // Organized by specialized roles: Water Worker, Electricity Worker, Plumber, Electrician, Admin
 
-export const MOCK_JOBS = [
+export const MOCK_Works = [
   // ==========================================
   // WATER WORKER COMPLAINTS (Role: WATER_WORKER)
   // ==========================================
@@ -12,7 +12,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Low water pressure on 3rd & 4th floors',
     serviceCategory: 'Water Supply',
     role: 'WATER_WORKER',
-    priority: 'HIGH',
+    priority: 'URGENT',
+    gateEntryOtp: '4892',
+    whenToGo: 'Today, Oct 21 · 10:30 AM',
     status: 'ASSIGNED', // Displayed as Pending
     reportedAt: '2026-10-21T06:30:00.000Z',
     assignedAt: '2026-10-21T07:15:00.000Z',
@@ -54,6 +56,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Water Supply',
     role: 'WATER_WORKER',
     priority: 'URGENT',
+    gateEntryOtp: '5173',
+    whenToGo: 'Today, Oct 21 · 11:15 AM',
     status: 'IN_PROGRESS',
     reportedAt: '2026-10-21T05:45:00.000Z',
     assignedAt: '2026-10-21T06:30:00.000Z',
@@ -95,6 +99,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Water Supply',
     role: 'WATER_WORKER',
     priority: 'URGENT',
+    gateEntryOtp: '8320',
+    whenToGo: 'Today, Oct 21 · 01:45 PM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T07:10:00.000Z',
     assignedAt: '2026-10-21T07:45:00.000Z',
@@ -134,7 +140,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Water not clean / brown sediment in overhead tank',
     serviceCategory: 'Water Supply',
     role: 'WATER_WORKER',
-    priority: 'MEDIUM',
+    priority: 'URGENT',
+    gateEntryOtp: '2941',
+    whenToGo: 'Today, Oct 21 · 02:30 PM',
     status: 'COMPLETED',
     reportedAt: '2026-10-20T08:00:00.000Z',
     assignedAt: '2026-10-20T09:00:00.000Z',
@@ -187,6 +195,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Electricity',
     role: 'ELECTRICITY_WORKER',
     priority: 'URGENT',
+    gateEntryOtp: '6715',
+    whenToGo: 'Today, Oct 21 · 03:15 PM',
     status: 'IN_PROGRESS',
     reportedAt: '2026-10-21T07:00:00.000Z',
     assignedAt: '2026-10-21T07:20:00.000Z',
@@ -227,7 +237,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Transformer voltage fluctuation in Tower B',
     serviceCategory: 'Electricity',
     role: 'ELECTRICITY_WORKER',
-    priority: 'HIGH',
+    priority: 'URGENT',
+    gateEntryOtp: '9042',
+    whenToGo: 'Today, Oct 21 · 04:00 PM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T06:15:00.000Z',
     assignedAt: '2026-10-21T07:00:00.000Z',
@@ -247,7 +259,14 @@ export const MOCK_JOBS = [
     },
     originalDescription: 'Voltage dropping to 175V intermittently. Elevators and corridor air handlers are tripping on low voltage protection.',
     technicianNote: 'Will inspect On-Load Tap Changer (OLTC) contacts and automatic voltage regulator.',
-    beforePhotos: [],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [],
     timeline: [
       { id: 't-e02-1', title: 'Voltage Alert Logged', timestamp: '2026-10-21T06:15:00.000Z', user: 'Building Ops' }
@@ -260,7 +279,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Corridor power supply single phase failure',
     serviceCategory: 'Electricity',
     role: 'ELECTRICITY_WORKER',
-    priority: 'HIGH',
+    priority: 'URGENT',
+    gateEntryOtp: '3821',
+    whenToGo: 'Today, Oct 21 · 05:30 PM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T07:45:00.000Z',
     assignedAt: '2026-10-21T08:15:00.000Z',
@@ -280,7 +301,14 @@ export const MOCK_JOBS = [
     },
     originalDescription: 'Y-phase dropped on vertical riser bus duct. Common hallway lighting is dead on odd floors.',
     technicianNote: '',
-    beforePhotos: [],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [],
     timeline: [
       { id: 't-e03-1', title: 'Phase Failure Logged', timestamp: '2026-10-21T07:45:00.000Z', user: 'Supervisor' }
@@ -294,6 +322,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Electricity',
     role: 'ELECTRICITY_WORKER',
     priority: 'URGENT',
+    gateEntryOtp: '7456',
+    whenToGo: 'Tomorrow, Oct 22 · 09:30 AM',
     status: 'COMPLETED',
     reportedAt: '2026-10-20T10:00:00.000Z',
     assignedAt: '2026-10-20T10:30:00.000Z',
@@ -346,6 +376,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Plumbing',
     role: 'PLUMBER',
     priority: 'URGENT',
+    gateEntryOtp: '1938',
+    whenToGo: 'Tomorrow, Oct 22 · 10:45 AM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T06:15:00.000Z',
     assignedAt: '2026-10-21T07:30:00.000Z',
@@ -385,7 +417,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Kitchen Sink Trap Leaking & Persistent Odor',
     serviceCategory: 'Plumbing',
     role: 'PLUMBER',
-    priority: 'MEDIUM',
+    priority: 'URGENT',
+    gateEntryOtp: '5624',
+    whenToGo: 'Tomorrow, Oct 22 · 11:30 AM',
     status: 'IN_PROGRESS',
     reportedAt: '2026-10-21T08:00:00.000Z',
     assignedAt: '2026-10-21T08:30:00.000Z',
@@ -426,7 +460,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Flush Valve Running Continuously & Leaking',
     serviceCategory: 'Plumbing',
     role: 'PLUMBER',
-    priority: 'LOW',
+    priority: 'URGENT',
+    gateEntryOtp: '8193',
+    whenToGo: 'Tomorrow, Oct 22 · 02:00 PM',
     status: 'COMPLETED',
     reportedAt: '2026-10-20T11:00:00.000Z',
     assignedAt: '2026-10-20T11:45:00.000Z',
@@ -446,7 +482,14 @@ export const MOCK_JOBS = [
     },
     originalDescription: 'Concealed toilet cistern flush valve does not shut off, wasting clean water continuously into bowl.',
     technicianNote: 'Replaced worn silicone seal diaphragm on Geberit flush cartridge. Adjusted fill level float. Zero leakage confirmed.',
-    beforePhotos: [],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [
       {
         id: 'ap-100238-1',
@@ -466,8 +509,11 @@ export const MOCK_JOBS = [
     complaintTitle: 'Broken Shower Mixer Tap Spout & Supply Pipe Weep',
     serviceCategory: 'Plumbing',
     role: 'PLUMBER',
-    priority: 'HIGH',
-    status: 'ASSIGNED', // Pending
+    priority: 'URGENT',
+    gateEntryOtp: '4207',
+    whenToGo: 'Tomorrow, Oct 22 · 03:30 PM',
+    status: 'ON_HOLD', // Negative case: waiting for spare parts
+    assignedBy: 'Agency Admin (BEE Dispatch Desk)',
     reportedAt: '2026-10-21T08:30:00.000Z',
     assignedAt: '2026-10-21T09:00:00.000Z',
     deadline: '2026-10-21T18:00:00.000Z',
@@ -485,8 +531,23 @@ export const MOCK_JOBS = [
       email: 'maria.g@rosegarden.example'
     },
     originalDescription: 'Shower mixer tap lever broke off in hand and braided hot water line has a fine high-pressure spray.',
-    technicianNote: '',
-    beforePhotos: [],
+    technicianNote: 'Water supply to bathroom isolated. Put on hold: waiting for replacement ceramic cartridge from agency store.',
+    holdInfo: {
+      reason: 'Spare 35mm ceramic cartridge unavailable in field van; requested from central warehouse.',
+      reportedAt: '2026-10-21T09:30:00.000Z'
+    },
+    neededItems: [
+      { id: 'itm-1', name: '35mm Ceramic Cartridge', qty: 1, status: 'NEEDED' },
+      { id: 'itm-2', name: 'Braided Hose 1/2"', qty: 2, status: 'NEEDED' }
+    ],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [],
     timeline: [
       { id: 't-p04-1', title: 'Complaint Registered', timestamp: '2026-10-21T08:30:00.000Z', user: 'Tenant Portal' }
@@ -504,6 +565,8 @@ export const MOCK_JOBS = [
     serviceCategory: 'Electrical',
     role: 'ELECTRICIAN',
     priority: 'URGENT',
+    gateEntryOtp: '6381',
+    whenToGo: 'Tomorrow, Oct 22 · 04:15 PM',
     status: 'IN_PROGRESS',
     reportedAt: '2026-10-21T06:30:00.000Z',
     assignedAt: '2026-10-21T07:00:00.000Z',
@@ -544,7 +607,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Bedroom Wall Switch Board Sparking & Loose',
     serviceCategory: 'Electrical',
     role: 'ELECTRICIAN',
-    priority: 'HIGH',
+    priority: 'URGENT',
+    gateEntryOtp: '7519',
+    whenToGo: 'Tomorrow, Oct 22 · 05:00 PM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T07:15:00.000Z',
     assignedAt: '2026-10-21T07:45:00.000Z',
@@ -564,7 +629,18 @@ export const MOCK_JOBS = [
     },
     originalDescription: '6-module modular switch plate in master bedroom sparked when turning on the AC switch. Plate is loose from wall.',
     technicianNote: 'Need new Legrand Arteor 25A switch module and metallic mounting grid.',
-    beforePhotos: [],
+    neededItems: [
+      { id: 'itm-3', name: '25A Modular Switch Module', qty: 1, status: 'NEEDED' },
+      { id: 'itm-4', name: 'Metallic Mounting Grid', qty: 1, status: 'RECEIVED' }
+    ],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [],
     timeline: [
       { id: 't-el02-1', title: 'Switch Sparking Logged', timestamp: '2026-10-21T07:15:00.000Z', user: 'Mohit Agarwal' }
@@ -577,7 +653,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Corridor Light Fixture Faulty & Flickering',
     serviceCategory: 'Electrical',
     role: 'ELECTRICIAN',
-    priority: 'LOW',
+    priority: 'URGENT',
+    gateEntryOtp: '3492',
+    whenToGo: 'Today, Oct 21 · 06:15 PM',
     status: 'COMPLETED',
     reportedAt: '2026-10-20T12:00:00.000Z',
     assignedAt: '2026-10-20T13:00:00.000Z',
@@ -597,7 +675,14 @@ export const MOCK_JOBS = [
     },
     originalDescription: 'Recessed spotlight fixture flickering continuously and ballast emitting high-pitched whine.',
     technicianNote: 'Replaced failed LED driver ballast with Philips 18W constant-current unit. Illumination tested stable.',
-    beforePhotos: [],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [
       {
         id: 'ap-el03-1',
@@ -617,7 +702,9 @@ export const MOCK_JOBS = [
     complaintTitle: 'Balcony Power Socket Short Circuit After Rain',
     serviceCategory: 'Electrical',
     role: 'ELECTRICIAN',
-    priority: 'MEDIUM',
+    priority: 'URGENT',
+    gateEntryOtp: '8610',
+    whenToGo: 'Tomorrow, Oct 22 · 01:00 PM',
     status: 'ASSIGNED', // Pending
     reportedAt: '2026-10-21T08:15:00.000Z',
     assignedAt: '2026-10-21T08:45:00.000Z',
@@ -637,10 +724,20 @@ export const MOCK_JOBS = [
     },
     originalDescription: 'Windblown rainwater penetrated outdoor 16A socket on the balcony, tripping the main RCD.',
     technicianNote: '',
-    beforePhotos: [],
+    beforePhotos: [
+      {
+        id: 'bp-100240-1',
+        fileName: 'broken_mixer_spout.jpg',
+        fileUrl: 'https://images.unsplash.com/photo-1584622781564-1d987f7333c1?auto=format&fit=crop&w=800&q=80',
+        caption: 'Broken mixer tap handle and cracked union'
+      }
+    ],
     afterPhotos: [],
     timeline: [
       { id: 't-el04-1', title: 'Socket Tripping Logged', timestamp: '2026-10-21T08:15:00.000Z', user: 'Resident Desk' }
     ]
   }
 ];
+
+export const MOCK_JOBS = MOCK_Works;
+export default MOCK_Works;
