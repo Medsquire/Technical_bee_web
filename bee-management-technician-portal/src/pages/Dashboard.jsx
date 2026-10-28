@@ -172,17 +172,27 @@ export default function Dashboard() {
           title="Scroll filter left"
           style={{
             width: '36px',
+            minWidth: '36px',
+            maxWidth: '36px',
             height: '36px',
+            minHeight: '36px',
+            maxHeight: '36px',
+            padding: 0,
+            margin: 0,
+            gap: 0,
             borderRadius: '50%',
             backgroundColor: '#EFF6FF',
             border: '2px solid #2563EB',
             color: '#2563EB',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.18)',
+            boxShadow: '0 2px 6px rgba(37, 99, 235, 0.2)',
             flexShrink: 0,
+            lineHeight: 1,
+            boxSizing: 'border-box',
+            outline: 'none',
             transition: 'all 0.15s ease'
           }}
           onMouseEnter={(e) => {
@@ -194,7 +204,7 @@ export default function Dashboard() {
             e.currentTarget.style.color = '#2563EB';
           }}
         >
-          <ChevronLeft size={18} strokeWidth={3} />
+          <ChevronLeft size={22} strokeWidth={3.5} style={{ display: 'block', flexShrink: 0 }} />
         </button>
 
         {/* Scrollable Container (Left to Right) */}
@@ -275,17 +285,27 @@ export default function Dashboard() {
           title="Scroll filter right"
           style={{
             width: '36px',
+            minWidth: '36px',
+            maxWidth: '36px',
             height: '36px',
+            minHeight: '36px',
+            maxHeight: '36px',
+            padding: 0,
+            margin: 0,
+            gap: 0,
             borderRadius: '50%',
             backgroundColor: '#EFF6FF',
             border: '2px solid #2563EB',
             color: '#2563EB',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.18)',
+            boxShadow: '0 2px 6px rgba(37, 99, 235, 0.2)',
             flexShrink: 0,
+            lineHeight: 1,
+            boxSizing: 'border-box',
+            outline: 'none',
             transition: 'all 0.15s ease'
           }}
           onMouseEnter={(e) => {
@@ -297,7 +317,7 @@ export default function Dashboard() {
             e.currentTarget.style.color = '#2563EB';
           }}
         >
-          <ChevronRight size={18} strokeWidth={3} />
+          <ChevronRight size={22} strokeWidth={3.5} style={{ display: 'block', flexShrink: 0 }} />
         </button>
       </div>
 
