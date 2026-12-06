@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import MobileNavigation from './MobileNavigation';
 import ConfirmationDialog from '../common/ConfirmationDialog';
 import GatePassModal from '../gatePass/GatePassModal';
+import Modal from '../common/Modal';
 import SupervisorModal from '../common/SupervisorModal';
-import { MOCK_GATE_PASSES } from '../../data/mockGatePasses';
+import { jobService } from '../../services/jobService';
+import { gatePassService } from '../../services/gatePassService';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -14,19 +16,42 @@ export default function AppLayout() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showGatePassModal, setShowGatePassModal] = useState(false);
   const [showSupervisorModal, setShowSupervisorModal] = useState(false);
+  const [activeGatePass, setActiveGatePass] = useState(null);
+  const [loadingGatePass, setLoadingGatePass] = useState(false);
 
   const { logout } = useAuth();
   const { isDark } = useTheme ? useTheme() : { isDark: false };
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!showGatePassModal || activeGatePass) return;
+    let cancelled = false;
+    setLoadingGatePass(true);
+    jobService.getAssignedWorks({})
+      .then(async (jobs) => {
+        const jobWithPass = (jobs || []).find((j) => j.gatePassId) || jobs?.[0];
+        if (!jobWithPass) return null;
+        if (jobWithPass.gatePassId) {
+          const byId = await gatePassService.getGatePass(jobWithPass.gatePassId);
+          if (byId) return byId;
+        }
+        return gatePassService.getGatePassByJobId(jobWithPass.id);
+      })
+      .then((pass) => {
+        if (!cancelled && pass) setActiveGatePass(pass);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingGatePass(false);
+      });
+    return () => { cancelled = true; };
+  }, [showGatePassModal, activeGatePass]);
 
   const handleConfirmLogout = () => {
     setShowLogoutConfirm(false);
     logout();
     navigate('/login');
   };
-
-  // Default active gate pass for technician
-  const activeGatePass = MOCK_GATE_PASSES['GP-2026-0891'] || Object.values(MOCK_GATE_PASSES)[0];
 
   return (
     <div className="layout-shell" style={{
@@ -70,11 +95,26 @@ export default function AppLayout() {
       <MobileNavigation />
 
       {/* Official Gate Pass Modal */}
-      <GatePassModal
-        isOpen={showGatePassModal}
-        onClose={() => setShowGatePassModal(false)}
-        passData={activeGatePass}
-      />
+      {activeGatePass ? (
+        <GatePassModal
+          isOpen={showGatePassModal}
+          onClose={() => setShowGatePassModal(false)}
+          passData={activeGatePass}
+        />
+      ) : (
+        <Modal
+          isOpen={showGatePassModal}
+          onClose={() => setShowGatePassModal(false)}
+          title="Official Property Service Entry Gate Pass"
+          maxWidth="480px"
+        >
+          <div style={{ padding: '16px', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+            {loadingGatePass
+              ? 'Loading active gate pass from server...'
+              : 'No active gate pass is currently issued for your assigned jobs.'}
+          </div>
+        </Modal>
+      )}
 
       {/* Supervisor Support Modal */}
       <SupervisorModal

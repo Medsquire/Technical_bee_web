@@ -1,53 +1,86 @@
 // Gate Pass Service
-// Handles fetching gate pass details, status verification, and PDF download generation
+// Fetches issued gate passes from the live REST API and generates printable pass PDFs
 
-import { MOCK_GATE_PASSES } from '../data/mockGatePasses';
-import { api, isMockEnabled } from './apiClient';
+import { api } from './apiClient';
+
+function normalizeGatePass(raw, fallbackJobId = '') {
+  if (!raw) return null;
+  const pass = raw.gatePass || raw.issuedPass || raw;
+  const rawStatus = String(pass.status || 'UNAVAILABLE').toUpperCase();
+  const status = rawStatus === 'ACTIVE' ? 'VALID' : rawStatus;
+
+  return {
+    id: pass.publicId || pass.id || pass._id || '',
+    gatePassNumber: pass.publicId || pass.gatePassNumber || pass.id || '',
+    linkedJobId: pass.assignmentPublicId || pass.assignmentId || pass.jobId || pass.linkedJobId || pass.workOrderId || fallbackJobId,
+    propertyName: pass.propertyName || pass.property?.apartmentName || pass.property?.name || 'Assigned Property',
+    propertyAddress: pass.propertyAddress || pass.property?.address || '',
+    technicianName: pass.technicianName || pass.visitor?.name || api.getUser()?.name || 'Assigned Technician',
+    technicianPhone: pass.technicianPhone || pass.visitor?.phone || api.getUser()?.phone || '',
+    purpose: pass.purpose || pass.visitor?.purpose || 'Scheduled Field Service Entry',
+    validFrom: pass.validFrom || pass.createdAt || new Date().toISOString(),
+    validUntil: pass.validUntil || new Date().toISOString(),
+    accessGate: pass.accessGate || pass.gateId || 'Service Entry Gate',
+    accessInstructions: pass.accessInstructions || 'Present gate pass QR token or OTP to security personnel at entry.',
+    issuingAuthority: pass.issuingAuthority || 'BEE Property Security Operations',
+    status,
+    rawStatus,
+    otp: pass.otp || '',
+    barcode: pass.token || pass.barcode || pass.publicId || '',
+    qrPayload: pass.qrPayload || pass.token || pass.publicId || ''
+  };
+}
 
 export const gatePassService = {
   async getGatePass(passId) {
     if (!passId) return null;
 
     try {
-      if (api.backendAvailable) {
-        // If backend has /gate-passes/:id endpoint:
-        const res = await api.get(`/gate-passes/${passId}`);
-        if (res.success && res.data) return res.data;
+      const res = await api.get(`/gate-passes/${encodeURIComponent(passId)}`);
+      if (res?.success && res?.data) {
+        return normalizeGatePass(res.data);
       }
+      return null;
     } catch (e) {
-      if (!isMockEnabled) throw e;
+      if (e.message?.toLowerCase().includes('not found') || e.message?.includes('404')) {
+        return null;
+      }
+      console.warn(`Failed to fetch gate pass ${passId}:`, e.message);
+      return null;
     }
-
-    if (isMockEnabled && MOCK_GATE_PASSES[passId]) {
-      return { ...MOCK_GATE_PASSES[passId] };
-    }
-
-    return null;
   },
 
   async getGatePassByJobId(jobId) {
     if (!jobId) return null;
 
-    if (isMockEnabled) {
-      const match = Object.values(MOCK_GATE_PASSES).find(p => p.linkedJobId === jobId);
-      if (match) return { ...match };
+    try {
+      const res = await api.get(`/technician/jobs/${encodeURIComponent(jobId)}/gate-pass`);
+      if (res?.success && res?.data) {
+        return normalizeGatePass(res.data, jobId);
+      }
+      return null;
+    } catch (e) {
+      if (e.message?.toLowerCase().includes('not found') || e.message?.includes('404')) {
+        return null;
+      }
+      console.warn(`Failed to fetch gate pass for job ${jobId}:`, e.message);
+      return null;
     }
-
-    return null;
   },
 
-  // Generates and downloads an authentic, beautifully styled Gate Pass PDF / Printable Document
   async downloadGatePassPdf(passData) {
     if (!passData) {
       throw new Error('No gate pass data available to download.');
     }
 
-    // Create an offscreen printable window with high resolution property pass styling
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       alert('Pop-up blocked. Please allow pop-ups to download or print the Gate Pass PDF.');
       return;
     }
+
+    const validFromStr = passData.validFrom ? new Date(passData.validFrom).toLocaleString() : 'N/A';
+    const validUntilStr = passData.validUntil ? new Date(passData.validUntil).toLocaleString() : 'N/A';
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -179,11 +212,11 @@ export const gatePassService = {
             </div>
             <div class="field">
               <span class="label">Linked Job ID</span>
-              <span class="value" style="font-family: monospace;">${passData.linkedJobId}</span>
+              <span class="value" style="font-family: monospace;">${passData.linkedJobId || 'N/A'}</span>
             </div>
             <div class="field">
               <span class="label">Authorized Technician</span>
-              <span class="value">${passData.technicianName} (${passData.technicianPhone || 'N/A'})</span>
+              <span class="value">${passData.technicianName}${passData.technicianPhone ? ` (${passData.technicianPhone})` : ''}</span>
             </div>
             <div class="field">
               <span class="label">Issuing Authority</span>
@@ -199,12 +232,17 @@ export const gatePassService = {
             </div>
             <div class="field">
               <span class="label">Valid From</span>
-              <span class="value">${new Date(passData.validFrom).toLocaleString()}</span>
+              <span class="value">${validFromStr}</span>
             </div>
             <div class="field">
               <span class="label">Valid Until</span>
-              <span class="value">${new Date(passData.validUntil).toLocaleString()}</span>
+              <span class="value">${validUntilStr}</span>
             </div>
+            ${passData.otp ? `
+            <div class="field">
+              <span class="label">Gate Entry OTP</span>
+              <span class="value" style="font-family: monospace; font-size: 16px; font-weight: bold;">${passData.otp}</span>
+            </div>` : ''}
           </div>
 
           <div class="field" style="margin-bottom: 15px;">
@@ -220,7 +258,7 @@ export const gatePassService = {
           <div class="security-footer">
             <div>
               <div>Security Verification Token: <code>${passData.barcode || passData.gatePassNumber}</code></div>
-              <div style="margin-top: 4px;">Issued automatically via BEE Agency Management Portal.</div>
+              <div style="margin-top: 4px;">Issued automatically via BEE Property Management Portal.</div>
             </div>
             <div class="qr-placeholder">
               <svg viewBox="0 0 100 100" width="80" height="80">

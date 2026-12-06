@@ -1,53 +1,27 @@
 // Notification Service
-import { MOCK_NOTIFICATIONS } from '../data/mockNotifications';
+// Backend notifications endpoint is not yet available in REST APIs; initializes cleanly empty.
 
-const STORAGE_KEY = 'bee_tech_notifications';
-
-function loadStoredNotifications() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error('Failed to parse notifications', e);
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_NOTIFICATIONS));
-  return MOCK_NOTIFICATIONS;
-}
-
-function saveStoredNotifications(notifs) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notifs));
-  } catch (e) {
-    console.error('Failed to save notifications', e);
-  }
-}
+let sessionNotifications = [];
 
 export const notificationService = {
   async getNotifications(filterType = 'ALL') {
-    const list = loadStoredNotifications();
-    if (!filterType || filterType === 'ALL') return list;
-    return list.filter(n => n.type === filterType);
+    if (!filterType || filterType === 'ALL') return [...sessionNotifications];
+    return sessionNotifications.filter(n => n.type === filterType);
   },
 
   async getUnreadCount() {
-    const list = loadStoredNotifications();
-    return list.filter(n => !n.read).length;
+    return sessionNotifications.filter(n => !n.read).length;
   },
 
   async markAsRead(id) {
-    const list = loadStoredNotifications();
-    const item = list.find(n => n.id === id);
-    if (item) {
-      item.read = true;
-      saveStoredNotifications(list);
-    }
-    return list;
+    sessionNotifications = sessionNotifications.map(n =>
+      n.id === id ? { ...n, read: true } : n
+    );
+    return [...sessionNotifications];
   },
 
   async markAllAsRead() {
-    const list = loadStoredNotifications();
-    list.forEach(n => { n.read = true; });
-    saveStoredNotifications(list);
-    return list;
+    sessionNotifications = sessionNotifications.map(n => ({ ...n, read: true }));
+    return [...sessionNotifications];
   }
 };

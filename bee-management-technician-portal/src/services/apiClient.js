@@ -1,62 +1,62 @@
-// Centralized API Client with JWT Bearer Token, Offline Resilience, and Session Handling
+// Centralized API Client with JWT Bearer Token, Refresh Token, and Session Handling
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+export const REST_API_BASE = (
+  import.meta.env.rest_apis ||
+  import.meta.env.VITE_REST_APIS ||
+  import.meta.env.VITE_API_URL ||
+  ''
+).replace(/\/+$/, '');
+
+export const WEB_API_BASE = (
+  import.meta.env.web_apis ||
+  import.meta.env.VITE_WEB_APIS ||
+  ''
+).replace(/\/+$/, '');
+
+export const isMockEnabled = import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true';
+
 const API_PREFIX = '/api/v1';
-
-export const isMockEnabled = import.meta.env.VITE_ENABLE_MOCK_FALLBACK !== 'false';
+const TOKEN_KEY = 'bee_tech_token';
+const REFRESH_TOKEN_KEY = 'bee_tech_refresh_token';
+const USER_KEY = 'bee_tech_user';
 
 class ApiClient {
   constructor() {
-    this.baseURL = `${BASE_URL}${API_PREFIX}`;
+    this.baseURL = REST_API_BASE ? `${REST_API_BASE}${API_PREFIX}` : API_PREFIX;
+    this.healthURL = REST_API_BASE ? `${REST_API_BASE}/health/ready` : '/health/ready';
     this.backendAvailable = null; // null: unknown, true: online, false: offline
+    this._refreshPromise = null;
   }
 
   getToken() {
-    return localStorage.getItem('bee_tech_token');
+    return localStorage.getItem(TOKEN_KEY);
   }
 
   setToken(token) {
     if (token) {
-      localStorage.setItem('bee_tech_token', token);
+      localStorage.setItem(TOKEN_KEY, token);
     } else {
-      localStorage.removeItem('bee_tech_token');
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  }
+
+  getRefreshToken() {
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  }
+
+  setRefreshToken(token) {
+    if (token) {
+      localStorage.setItem(REFRESH_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
     }
   }
 
   getUser() {
     try {
-      const userStr = localStorage.getItem('bee_tech_user');
+      const userStr = localStorage.getItem(USER_KEY);
       if (!userStr) return null;
-      const parsed = JSON.parse(userStr);
-      if (parsed?.role === 'ADMIN') {
-        this.clearSession();
-        return null;
-      }
-      if (parsed && (!parsed.role || parsed.role === 'MAINTENANCE_TECHNICIAN' || parsed.role === 'TECHNICIAN' || parsed.role === 'GENERAL')) {
-        const category = `${parsed.roleCategory || ''} ${parsed.roleTitle || ''}`.toLowerCase();
-        if (category.includes('plumb')) parsed.role = 'PLUMBER';
-        else if (category.includes('electrician') || category.includes('electrical')) parsed.role = 'ELECTRICIAN';
-        else if (category.includes('electricity') || category.includes('power')) parsed.role = 'ELECTRICITY_WORKER';
-        else if (category.includes('water')) parsed.role = 'WATER_WORKER';
-        else {
-          this.clearSession();
-          return null;
-        }
-        parsed.roleTitle = {
-          PLUMBER: 'Plumber',
-          ELECTRICIAN: 'Electrician',
-          ELECTRICITY_WORKER: 'Electricity Worker',
-          WATER_WORKER: 'Water Worker'
-        }[parsed.role];
-        parsed.roleCategory = {
-          PLUMBER: 'Plumbing',
-          ELECTRICIAN: 'Electrical',
-          ELECTRICITY_WORKER: 'Electricity',
-          WATER_WORKER: 'Water Supply'
-        }[parsed.role];
-        localStorage.setItem('bee_tech_user', JSON.stringify(parsed));
-      }
-      return parsed;
+      return JSON.parse(userStr);
     } catch (e) {
       return null;
     }
@@ -64,23 +64,26 @@ class ApiClient {
 
   setUser(user) {
     if (user) {
-      localStorage.setItem('bee_tech_user', JSON.stringify(user));
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem('bee_tech_user');
+      localStorage.removeItem(USER_KEY);
     }
   }
 
   clearSession() {
-    localStorage.removeItem('bee_tech_token');
-    localStorage.removeItem('bee_tech_user');
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
   }
 
-  // Quick health check to test if backend is reachable
   async checkHealth() {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-      const res = await fetch(`${this.baseURL}/health`, { credentials: 'omit', signal: controller.signal });
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(this.healthURL, {
+        credentials: 'omit',
+        signal: controller.signal
+      });
       clearTimeout(timeoutId);
       const contentType = res.headers.get('content-type') || '';
       const isApiResponse = res.ok && !contentType.includes('text/html');
@@ -92,22 +95,76 @@ class ApiClient {
     }
   }
 
-  async request(endpoint, options = {}) {
-    const url = `${this.baseURL}${endpoint}`;
+  async refreshAccessToken() {
+    if (this._refreshPromise) {
+      return this._refreshPromise;
+    }
+
+    const refreshToken = this.getRefreshToken();
+    if (!refreshToken) {
+      return false;
+    }
+
+    this._refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${this.baseURL}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken })
+        });
+
+        const text = await res.text();
+        let data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch {
+          data = {};
+        }
+
+        const newAccessToken = data?.data?.accessToken || data?.data?.token;
+        if (!res.ok || data?.success === false || !newAccessToken) {
+          return false;
+        }
+
+        this.setToken(newAccessToken);
+        if (data?.data?.refreshToken) {
+          this.setRefreshToken(data.data.refreshToken);
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this._refreshPromise = null;
+      }
+    })();
+
+    return this._refreshPromise;
+  }
+
+  async request(endpoint, options = {}, _retry = false) {
+    const url = endpoint.startsWith('http') ? endpoint : `${this.baseURL}${endpoint}`;
     const token = this.getToken();
+    const isFormData = options.body instanceof FormData;
 
     const headers = {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     };
+
+    if (isFormData && headers['Content-Type']) {
+      delete headers['Content-Type'];
+    }
 
     const config = {
       ...options,
       headers
     };
 
-    if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
+    const method = (options.method || 'GET').toUpperCase();
+    if (method === 'GET' || method === 'HEAD') {
+      delete config.body;
+    } else if (options.body !== undefined && options.body !== null && typeof options.body === 'object' && !isFormData) {
       config.body = JSON.stringify(options.body);
     }
 
@@ -115,25 +172,51 @@ class ApiClient {
       const response = await fetch(url, config);
 
       if (response.status === 401) {
-        this.clearSession();
-        window.dispatchEvent(new CustomEvent('bee:auth-expired'));
-        throw new Error('Session expired or unauthorized. Please sign in again.');
+        const isAuthPublicEndpoint = endpoint.includes('/auth/login') || endpoint.includes('/auth/refresh');
+        if (!_retry && !isAuthPublicEndpoint) {
+          const refreshed = await this.refreshAccessToken();
+          if (refreshed) {
+            return this.request(endpoint, options, true);
+          }
+        }
+
+        const errText = await response.text().catch(() => '');
+        let errData = {};
+        try {
+          errData = errText ? JSON.parse(errText) : {};
+        } catch {
+          errData = {};
+        }
+
+        if (!isAuthPublicEndpoint) {
+          this.clearSession();
+          window.dispatchEvent(new CustomEvent('bee:auth-expired'));
+          throw new Error(errData.message || 'Session expired or unauthorized. Please sign in again.');
+        }
+
+        throw new Error(errData.message || 'Invalid email or password.');
+      }
+
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { message: rawText };
       }
 
       if (response.status === 403) {
-        throw new Error('Access denied. Technician permissions required.');
+        throw new Error(data.message || 'Access denied. Technician or Agency permissions required.');
       }
 
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.message || `Request failed with status ${response.status}`);
+        throw new Error(data.message || data.error || `Request failed with status ${response.status}`);
       }
 
       this.backendAvailable = true;
       return data;
     } catch (error) {
-      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+      if (error.name === 'TypeError' && error.message.toLowerCase().includes('fetch')) {
         this.backendAvailable = false;
       }
       throw error;
@@ -141,7 +224,10 @@ class ApiClient {
   }
 
   get(endpoint, params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const query = new URLSearchParams(cleanParams).toString();
     const url = query ? `${endpoint}?${query}` : endpoint;
     return this.request(url, { method: 'GET' });
   }
@@ -152,6 +238,10 @@ class ApiClient {
 
   put(endpoint, body = {}) {
     return this.request(endpoint, { method: 'PUT', body });
+  }
+
+  patch(endpoint, body = {}) {
+    return this.request(endpoint, { method: 'PATCH', body });
   }
 
   delete(endpoint) {

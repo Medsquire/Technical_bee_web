@@ -1,19 +1,12 @@
 import React from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, ShieldQuestion } from 'lucide-react';
-import { MOCK_GATE_PASSES } from '../../data/mockGatePasses';
 
 export default function GatePassBadge({ gatePassId, status = null }) {
-  // If status is not directly supplied, look up from pass data
+  // If status is not directly supplied, derive from gatePassId presence
   let effectiveStatus = status;
 
   if (!effectiveStatus) {
-    if (!gatePassId) {
-      effectiveStatus = 'UNAVAILABLE';
-    } else if (MOCK_GATE_PASSES[gatePassId]) {
-      effectiveStatus = MOCK_GATE_PASSES[gatePassId].status;
-    } else {
-      effectiveStatus = 'AVAILABLE';
-    }
+    effectiveStatus = gatePassId ? 'AVAILABLE' : 'UNAVAILABLE';
   }
 
   const normalized = (effectiveStatus || 'UNAVAILABLE').toUpperCase();

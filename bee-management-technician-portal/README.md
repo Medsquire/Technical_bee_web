@@ -14,6 +14,9 @@ The **BEE Management Technician Portal** is a dedicated application for property
 - **Official Gate Pass Integration:** Every job displays gate pass status (`Pass Available`, `Pass Not Available`, `Pass Expired`, `Pass Revoked`). Technicians can view official digital passes and download PDF documents prior to visiting properties.
 - **Full Complaint Preservation:** The original resident complaint description and submitted symptoms are preserved in their entirety. Technician findings and diagnostic notes are recorded separately.
 
+### Application Data
+Sample application data is centralized in [`src/data/applicationData.json`](./src/data/applicationData.json). Each topic has a `topic`, `header`, and `entries` field for work orders, gate passes, notifications, and supervisor message threads.
+
 ---
 
 ## 2. Design System — White & Blue Enterprise Theme

@@ -5,8 +5,6 @@ import {
   MapPin,
   User,
   Phone,
-  Camera,
-  CheckCircle2,
   AlertTriangle,
   Clock,
   Save,
@@ -20,12 +18,12 @@ import {
   Maximize2,
   Wrench,
   X,
-  Eye,
   KeyRound,
   Copy,
   CalendarClock
 } from 'lucide-react';
 import { Workservice } from '../services/Workservice';
+import { uploadService } from '../services/uploadService';
 import { useAuth } from '../context/AuthContext';
 import LoadingState from '../components/common/LoadingState';
 
@@ -42,10 +40,13 @@ export default function JobDetails() {
   const [currentStatus, setCurrentStatus] = useState('ASSIGNED');
   const [selectedDropdownStatus, setSelectedDropdownStatus] = useState('ASSIGNED');
   const [note, setNote] = useState('');
-  const [holdReason, setHoldReason] = useState('Parts unavailable');
-  const [beforePhotoUrl, setBeforePhotoUrl] = useState('');
-  const [afterPhotoUrl, setAfterPhotoUrl] = useState('');
+  const [holdReason, setHoldReason] = useState('Required parts unavailable');
+  const [holdExplanation, setHoldExplanation] = useState('');
+  const [holdNextAction, setHoldNextAction] = useState('');
+  const [beforePhotos, setBeforePhotos] = useState([]);
+  const [afterPhotos, setAfterPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [toast, setToast] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
 
@@ -68,12 +69,10 @@ export default function JobDetails() {
         if (data.holdInfo?.reason) {
           setHoldReason(data.holdInfo.reason);
         }
-        if (data.beforePhotos && data.beforePhotos.length > 0) {
-          setBeforePhotoUrl(data.beforePhotos[0].fileUrl);
-        }
-        if (data.afterPhotos && data.afterPhotos.length > 0) {
-          setAfterPhotoUrl(data.afterPhotos[0].fileUrl);
-        }
+        setHoldExplanation(data.holdInfo?.explanation || '');
+        setHoldNextAction(data.holdInfo?.nextAction || '');
+        setBeforePhotos((data.beforePhotos || []).filter(photo => photo.source === 'TECHNICIAN'));
+        setAfterPhotos(data.afterPhotos || []);
       } catch (err) {
         setError(err.message || 'Request not found');
       } finally {
@@ -84,12 +83,13 @@ export default function JobDetails() {
   }, [id]);
 
   // Handle status update from dropdown
-  const handleDropdownStatusChange = async (newStatus, overrideReason) => {
+  const handleDropdownStatusChange = async (newStatus) => {
     setSelectedDropdownStatus(newStatus);
+    if (newStatus === 'ON_HOLD') return;
+
     try {
       setSaving(true);
-      const reason = newStatus === 'ON_HOLD' ? (overrideReason || holdReason) : '';
-      const result = await Workservice.setStatus(id, newStatus, { reason, note });
+      const result = await Workservice.setStatus(id, newStatus, { note });
       const updated = result?.updatedJob || result;
       const pausedJob = result?.pausedJob;
 
@@ -109,7 +109,36 @@ export default function JobDetails() {
       }
       setTimeout(() => setToast(null), 3500);
     } catch (err) {
+      setSelectedDropdownStatus(currentStatus);
       alert(err.message || 'Update failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePlaceOnHold = async () => {
+    if (!holdReason.trim() || !holdExplanation.trim()) {
+      alert('Select a hold reason and explain why work cannot continue.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      const result = await Workservice.setStatus(id, 'ON_HOLD', {
+        reason: holdReason,
+        explanation: holdExplanation.trim(),
+        nextAction: holdNextAction.trim(),
+        note
+      });
+      const updated = result?.updatedJob || result;
+      setJob(updated);
+      setCurrentStatus('ON_HOLD');
+      setSelectedDropdownStatus('ON_HOLD');
+      setToast('Request placed on hold');
+      setTimeout(() => setToast(null), 3500);
+    } catch (err) {
+      setSelectedDropdownStatus(currentStatus);
+      alert(err.message || 'Unable to place request on hold');
     } finally {
       setSaving(false);
     }
@@ -191,23 +220,17 @@ export default function JobDetails() {
     e.preventDefault();
     try {
       setSaving(true);
-      const beforePhotos = beforePhotoUrl ? [
-        { id: `bp-${Date.now()}`, fileName: 'before.jpg', fileUrl: beforePhotoUrl }
-      ] : [];
-      const afterPhotos = afterPhotoUrl ? [
-        { id: `ap-${Date.now()}`, fileName: 'after.jpg', fileUrl: afterPhotoUrl }
-      ] : [];
-
+      const originalBeforePhotos = (job.beforePhotos || [])
+        .filter(photo => photo.source !== 'TECHNICIAN');
       const updated = await Workservice.updateComplaint(id, {
         status: currentStatus,
         note,
-        beforePhotos,
+        beforePhotos: [...originalBeforePhotos, ...beforePhotos],
         afterPhotos,
         neededItems
       });
       setJob(updated);
-      setToast('Notes saved successfully');
-      setTimeout(() => setToast(null), 3000);
+      navigate('/');
     } catch (err) {
       alert(err.message || 'Save failed');
     } finally {
@@ -216,15 +239,33 @@ export default function JobDetails() {
   };
 
   const handlePhotoUpload = (e, type) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (type === 'before') setBeforePhotoUrl(event.target.result);
-        else setAfterPhotoUrl(event.target.result);
-      };
-      reader.readAsDataURL(file);
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const input = e.currentTarget;
+
+    const currentCount = type === 'before' ? beforePhotos.length : afterPhotos.length;
+    if (currentCount + files.length > 6) {
+      alert('You can add up to 6 photos for each stage.');
+      input.value = '';
+      return;
     }
+
+    setUploadingPhotos(true);
+    Promise.all(files.map(file => uploadService.uploadFile(file, 'WORK_ORDER', id)))
+      .then(uploadedPhotos => {
+        const photos = uploadedPhotos.map((photo, index) => ({
+          ...photo,
+          id: `${type}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+          ...(type === 'before' ? { source: 'TECHNICIAN' } : {})
+        }));
+        if (type === 'before') setBeforePhotos(current => [...current, ...photos]);
+        else setAfterPhotos(current => [...current, ...photos]);
+      })
+      .catch(err => alert(err.message || 'Could not load selected photos.'))
+      .finally(() => {
+        input.value = '';
+        setUploadingPhotos(false);
+      });
   };
 
   if (loading) return <LoadingState message="Loading..." />;
@@ -256,7 +297,7 @@ export default function JobDetails() {
   const isOnHold = currentStatus === 'ON_HOLD';
   const isCompleted = currentStatus === 'COMPLETED' || currentStatus === 'VERIFIED';
   const isAssigned = currentStatus === 'ASSIGNED' || currentStatus === 'PENDING';
-  const issuePhoto = beforePhotoUrl || job.beforePhotos?.[0]?.fileUrl;
+  const issuePhoto = beforePhotos[0]?.fileUrl || job.beforePhotos?.[0]?.fileUrl;
 
   return (
     <div style={{ maxWidth: '780px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -277,7 +318,7 @@ export default function JobDetails() {
             fontSize: '0.8rem',
             fontWeight: 800,
             color: '#2563EB',
-            cursor: 'pointer',
+            cursor: uploadingPhotos ? 'wait' : 'pointer',
             transition: 'all 0.15s ease'
           }}
           onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
@@ -621,7 +662,7 @@ export default function JobDetails() {
         {/* Clear Dropdown Select Box */}
         <div style={{ position: 'relative', maxWidth: '300px' }}>
           <select
-            value={currentStatus}
+            value={selectedDropdownStatus}
             disabled={saving}
             onChange={(e) => handleDropdownStatusChange(e.target.value)}
             style={{
@@ -659,6 +700,89 @@ export default function JobDetails() {
             <ChevronDown size={18} strokeWidth={2.5} color="#2563EB" />
           </div>
         </div>
+
+        {selectedDropdownStatus === 'ON_HOLD' && (
+          <div style={{
+            display: 'grid',
+            gap: '10px',
+            maxWidth: '560px',
+            marginTop: '14px',
+            padding: '12px',
+            border: '1px solid #FCD34D',
+            borderRadius: '8px',
+            backgroundColor: '#FFFBEB'
+          }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400E' }}>
+              Tell us why this request needs to be placed on hold
+            </div>
+            <div>
+              <label htmlFor="hold-reason">Primary reason *</label>
+              <select
+                id="hold-reason"
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+                disabled={saving}
+              >
+                {![
+                  'Resident or property access unavailable',
+                  'Required parts unavailable',
+                  'Safety concern',
+                  'Additional inspection required',
+                  'External dependency',
+                  'Waiting for supervisor instructions',
+                  'Other'
+                ].includes(holdReason) && <option value={holdReason}>{holdReason}</option>}
+                <option>Resident or property access unavailable</option>
+                <option>Required parts unavailable</option>
+                <option>Safety concern</option>
+                <option>Additional inspection required</option>
+                <option>External dependency</option>
+                <option>Waiting for supervisor instructions</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="hold-explanation">Detailed explanation *</label>
+              <textarea
+                id="hold-explanation"
+                rows={3}
+                placeholder="Explain what is blocking the work and what is needed to continue..."
+                value={holdExplanation}
+                onChange={(e) => setHoldExplanation(e.target.value)}
+                disabled={saving}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="hold-next-action">Next expected action (optional)</label>
+              <input
+                id="hold-next-action"
+                type="text"
+                placeholder="What needs to happen next?"
+                value={holdNextAction}
+                onChange={(e) => setHoldNextAction(e.target.value)}
+                disabled={saving}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handlePlaceOnHold}
+              disabled={saving}
+              style={{
+                justifySelf: 'start',
+                padding: '8px 14px',
+                borderRadius: '6px',
+                backgroundColor: '#D97706',
+                color: '#FFFFFF',
+                fontSize: '0.76rem',
+                fontWeight: 700
+              }}
+            >
+              <PauseCircle size={14} />
+              <span>{saving ? 'Updating...' : 'Confirm On Hold'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* CLASSIFIED PANEL 3: NEEDED ITEMS / SPARE PARTS */}
@@ -949,92 +1073,103 @@ export default function JobDetails() {
           }}
         />
 
-        {/* 2 Photo Preview / Upload Boxes */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-          {/* Before */}
-          <div style={{
-            border: '1px dashed #BFDBFE',
-            borderRadius: '8px',
-            padding: '8px',
-            textAlign: 'center',
-            backgroundColor: '#F8FAFC'
-          }}>
-            {beforePhotoUrl ? (
-              <div style={{ position: 'relative' }}>
-                <img
-                  src={beforePhotoUrl}
-                  alt="Before"
-                  onClick={() => setPreviewImage({ url: beforePhotoUrl, title: 'Before Repair Photo', id: job.displayId || job.id })}
-                  style={{ width: '100%', height: '90px', objectFit: 'cover', borderRadius: '6px', cursor: 'pointer' }}
-                  title="Click to view full photo"
-                />
-                <button
-                  type="button"
-                  onClick={() => setBeforePhotoUrl('')}
-                  style={{ position: 'absolute', top: '4px', right: '4px', backgroundColor: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  title="Remove photo"
-                >
-                  <Trash2 size={11} strokeWidth={1.5} />
-                </button>
-                <div style={{ fontSize: '0.68rem', color: '#2563EB', fontWeight: 700, marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
-                  <Maximize2 size={10} strokeWidth={1.5} />
-                  <span>Before Photo (Zoom)</span>
-                </div>
+        {/* Single-column technician photo gallery */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {[
+            { type: 'before', title: 'Before', photos: beforePhotos, color: '#2563EB' },
+            { type: 'after', title: 'After', photos: afterPhotos, color: '#059669' }
+          ].map(({ type, title, photos, color }) => (
+            <div key={type} style={{
+              border: '1px dashed #BFDBFE',
+              borderRadius: '8px',
+              padding: '8px',
+              backgroundColor: '#F8FAFC'
+            }}>
+              <div style={{ fontSize: '0.68rem', color, fontWeight: 700, marginBottom: '7px' }}>
+                {title} photos
               </div>
-            ) : (
-              <label style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', padding: '14px 0' }}>
-                <Camera size={18} strokeWidth={1.5} color="#2563EB" />
-                <span style={{ fontSize: '0.72rem', color: '#2563EB', fontWeight: 700 }}>+ Before Photo</span>
-                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => handlePhotoUpload(e, 'before')} />
-              </label>
-            )}
-          </div>
-
-          {/* After */}
-          <div style={{
-            border: '1px dashed #BFDBFE',
-            borderRadius: '8px',
-            padding: '8px',
-            textAlign: 'center',
-            backgroundColor: '#F8FAFC'
-          }}>
-            {afterPhotoUrl ? (
-              <div style={{ position: 'relative' }}>
-                <img
-                  src={afterPhotoUrl}
-                  alt="After"
-                  onClick={() => setPreviewImage({ url: afterPhotoUrl, title: 'After Repair Photo (Proof)', id: job.displayId || job.id })}
-                  style={{ width: '100%', height: '90px', objectFit: 'cover', borderRadius: '6px', cursor: 'pointer' }}
-                  title="Click to view full photo"
-                />
-                <button
-                  type="button"
-                  onClick={() => setAfterPhotoUrl('')}
-                  style={{ position: 'absolute', top: '4px', right: '4px', backgroundColor: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  title="Remove photo"
-                >
-                  <Trash2 size={11} strokeWidth={1.5} />
-                </button>
-                <div style={{ fontSize: '0.68rem', color: '#059669', fontWeight: 700, marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
-                  <CheckCircle2 size={10} strokeWidth={1.5} color="#059669" />
-                  <span>After Photo (Proof)</span>
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {photos.map((photo, index) => (
+                  <div key={`${photo.id || type}-${index}`} style={{ position: 'relative', width: '100%' }}>
+                    <img
+                      src={photo.fileUrl}
+                      alt={`${title} ${index + 1}`}
+                      onClick={() => setPreviewImage({
+                        url: photo.fileUrl,
+                        title: `${title} ${index + 1}`,
+                        id: job.displayId || job.id
+                      })}
+                      style={{ display: 'block', width: '100%', maxHeight: '240px', objectFit: 'contain', backgroundColor: '#FFFFFF', borderRadius: '6px', cursor: 'pointer' }}
+                      title="Click to view full photo"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => type === 'before'
+                        ? setBeforePhotos(current => current.filter((_, photoIndex) => photoIndex !== index))
+                        : setAfterPhotos(current => current.filter((_, photoIndex) => photoIndex !== index))}
+                      aria-label={`Remove ${title.toLowerCase()} photo ${index + 1}`}
+                      title="Remove photo"
+                      style={{
+                        position: 'absolute',
+                        top: '6px',
+                        right: '6px',
+                        backgroundColor: '#DC2626',
+                        color: '#FFFFFF',
+                        borderRadius: '50%',
+                        width: '26px',
+                        height: '26px',
+                        padding: 0
+                      }}
+                    >
+                      <Trash2 size={13} strokeWidth={1.8} />
+                    </button>
+                    <div style={{ fontSize: '0.66rem', color, fontWeight: 700, marginTop: '4px', textAlign: 'center' }}>
+                      {title} {index + 1}
+                    </div>
+                  </div>
+                ))}
+                {photos.length < 6 && (
+                  <label style={{
+                    width: '36px',
+                    height: '36px',
+                    border: '1px solid #BFDBFE',
+                    borderRadius: '50%',
+                    cursor: uploadingPhotos ? 'wait' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    alignSelf: 'center',
+                    backgroundColor: '#FFFFFF',
+                    color,
+                    boxShadow: '0 1px 3px rgba(37, 99, 235, 0.12)'
+                  }}>
+                    <Plus size={19} strokeWidth={2.2} />
+                    <span style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}>
+                      Add {title.toLowerCase()} photos
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={uploadingPhotos}
+                      style={{ display: 'none' }}
+                      onChange={(e) => handlePhotoUpload(e, type)}
+                    />
+                  </label>
+                )}
               </div>
-            ) : (
-              <label style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', padding: '14px 0' }}>
-                <CheckCircle2 size={18} strokeWidth={1.5} color="#2563EB" />
-                <span style={{ fontSize: '0.72rem', color: '#2563EB', fontWeight: 700 }}>+ After Photo</span>
-                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => handlePhotoUpload(e, 'after')} />
-              </label>
-            )}
-          </div>
+              <div style={{ fontSize: '0.65rem', color: '#64748B', marginTop: '5px', textAlign: 'center' }}>
+                {title} photos · up to 6
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Save Trigger */}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingPhotos}
             style={{
               padding: '6px 16px',
               borderRadius: '6px',
@@ -1043,7 +1178,7 @@ export default function JobDetails() {
               border: 'none',
               fontSize: '0.75rem',
               fontWeight: 700,
-              cursor: saving ? 'wait' : 'pointer',
+              cursor: saving || uploadingPhotos ? 'wait' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
@@ -1051,7 +1186,7 @@ export default function JobDetails() {
             }}
           >
             <Save size={12} strokeWidth={1.5} />
-            <span>Save Notes</span>
+            <span>{uploadingPhotos ? 'Adding photos...' : 'Update'}</span>
           </button>
         </div>
       </form>
@@ -1116,17 +1251,24 @@ export default function JobDetails() {
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
+                aria-label="Close photo preview"
+                title="Close preview"
                 style={{
-                  border: 'none',
-                  background: 'none',
+                  width: '32px',
+                  height: '32px',
+                  padding: 0,
+                  border: '1px solid #BFDBFE',
+                  borderRadius: '50%',
+                  backgroundColor: '#FFFFFF',
                   cursor: 'pointer',
-                  color: '#64748B',
+                  color: '#1E3A8A',
                   display: 'flex',
                   alignItems: 'center',
-                  padding: '4px'
+                  justifyContent: 'center',
+                  flexShrink: 0
                 }}
               >
-                <X size={18} strokeWidth={1.5} />
+                <X size={16} strokeWidth={2.25} />
               </button>
             </div>
             <div style={{ backgroundColor: '#0F172A', textAlign: 'center', padding: '4px' }}>

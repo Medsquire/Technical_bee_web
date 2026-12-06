@@ -1,50 +1,70 @@
 // Upload Service
-// Handles photo/evidence uploads and local data preview generation
+// Uploads files directly to the live Web API (/api/Upload)
 
-import { api, isMockEnabled } from './apiClient';
+import { WEB_API_BASE, api } from './apiClient';
+
+export function resolveUploadUrl(rawUrl) {
+  if (!rawUrl) return '';
+  if (/^(https?:\/\/|data:|blob:)/i.test(rawUrl)) {
+    return rawUrl;
+  }
+  if (!WEB_API_BASE) return rawUrl;
+  const path = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
+  return `${WEB_API_BASE}${path}`;
+}
 
 export const uploadService = {
-  async uploadFile(file, entityType = 'WORK_ORDER', entityId = '') {
+  async uploadFile(file) {
     if (!file) throw new Error('No file selected.');
 
-    // Validate size (max 10MB)
     const MAX_SIZE = 10 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       throw new Error('File exceeds maximum size of 10MB.');
     }
 
-    // Try backend upload if available
-    try {
-      if (api.backendAvailable) {
-        // In the Zivion backend, attachments endpoint accepts JSON metadata with fileUrl
-        // If multipart endpoint exists:
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('entityType', entityType);
-        formData.append('entityId', entityId);
-
-        // Simulated or real upload
-      }
-    } catch (e) {
-      console.warn('Backend upload skipped:', e.message);
+    if (!WEB_API_BASE) {
+      throw new Error('File upload base URL (web_apis / VITE_WEB_APIS) is not configured.');
     }
 
-    // Convert file to Base64/Blob URL for seamless local viewing and immediate display
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        resolve({
-          id: `file-${Date.now()}`,
-          fileName: file.name,
-          fileUrl: e.target.result,
-          fileType: file.type,
-          fileSize: file.size,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: 'Technician (Self)'
-        });
-      };
-      reader.onerror = () => reject(new Error('Failed to read file.'));
-      reader.readAsDataURL(file);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${WEB_API_BASE}/api/Upload`, {
+      method: 'POST',
+      body: formData
     });
+
+    const rawText = await response.text();
+    let payload = {};
+    try {
+      payload = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      payload = { message: rawText };
+    }
+
+    if (!response.ok || payload?.success === false) {
+      throw new Error(payload?.message || `File upload failed with status ${response.status}.`);
+    }
+
+    const uploadedData = payload?.data || payload;
+    const rawUrl = uploadedData?.url || uploadedData?.fileUrl;
+    if (!rawUrl) {
+      throw new Error('Upload succeeded but server did not return a file URL.');
+    }
+
+    const fullUrl = resolveUploadUrl(rawUrl);
+    const currentUser = api.getUser();
+
+    return {
+      id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      fileName: uploadedData.fileName || file.name,
+      fileUrl: fullUrl,
+      url: fullUrl,
+      relativeUrl: rawUrl,
+      fileType: uploadedData.fileType || file.type,
+      fileSize: uploadedData.fileSizeBytes || file.size,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: currentUser?.name || 'Technician'
+    };
   }
 };

@@ -61,7 +61,7 @@ export default function Login() {
       fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
       {/* Cinematic Gradient Overlay: Subtle on left, deep rich royal blue vignette on right */}
-      <div style={{
+      <div className="login-screen-overlay" style={{
         position: 'absolute',
         inset: 0,
         background: 'linear-gradient(90deg, rgba(3, 10, 30, 0.45) 0%, rgba(6, 18, 55, 0.6) 35%, rgba(10, 32, 95, 0.88) 65%, #08216B 100%)',
@@ -146,20 +146,7 @@ export default function Login() {
           </div>
 
           {/* Big Hero Heading */}
-          <div>
-            <h1 style={{
-              fontSize: 'clamp(2.3rem, 3.8vw, 3.2rem)',
-              fontWeight: 800,
-              color: '#FFFFFF',
-              lineHeight: 1.18,
-              letterSpacing: '-0.025em',
-              maxWidth: '520px',
-              margin: 0,
-              textShadow: '0 2px 14px rgba(0, 0, 0, 0.4)'
-            }}>
-              Run every community, society and tower from one place.
-            </h1>
-          </div>
+       
         </div>
 
         {/* ========================================================= */}

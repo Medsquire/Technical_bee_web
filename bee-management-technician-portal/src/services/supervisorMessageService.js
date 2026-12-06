@@ -1,97 +1,108 @@
 // Supervisor Messaging Service
-// Technician requests assistance or reports blockers without canceling assignments
+// Dedicated supervisor messaging endpoint is not yet available in REST APIs.
+// When a jobId is provided, assistance requests can be logged to /api/v1/technician/jobs/:jobId/notes.
 
-import { MOCK_SUPERVISOR_MESSAGES } from '../data/mockSupervisorMessages';
-import { api, isMockEnabled } from './apiClient';
+import { api } from './apiClient';
 
-const STORAGE_KEY = 'bee_tech_supervisor_messages';
+const SUPERVISOR_TAG_PREFIX = '[Supervisor Assistance Request';
 
-function loadStoredMessages() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error('Failed to parse supervisor messages', e);
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_SUPERVISOR_MESSAGES));
-  return MOCK_SUPERVISOR_MESSAGES;
-}
+function parseNoteToThread(note, job) {
+  const text = note?.text || '';
+  const match = text.match(/^\[Supervisor Assistance Request(?:\s*-\s*([^\]]+))?\]\s*([\s\S]*)$/);
+  if (!match) return null;
 
-function saveStoredMessages(messages) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-  } catch (e) {
-    console.error('Failed to save supervisor messages', e);
-  }
+  const reason = match[1] || 'Assistance Request';
+  const body = match[2] || text;
+  const senderName = note.createdBy || job?.technicianName || api.getUser()?.name || 'Technician';
+  const createdAt = note.createdAt || new Date().toISOString();
+
+  return {
+    id: note.noteId || note._id || `note-${createdAt}`,
+    jobId: job?.publicId || job?.id || '',
+    reason,
+    initialMessage: body,
+    status: 'LOGGED_ON_JOB',
+    createdAt,
+    technicianName: senderName,
+    supervisorName: job?.supervisorName || 'Operations Supervisor',
+    messages: [
+      {
+        id: note.noteId || note._id || `m-${createdAt}`,
+        senderRole: 'TECHNICIAN',
+        senderName,
+        text: body,
+        timestamp: createdAt
+      }
+    ]
+  };
 }
 
 export const supervisorMessageService = {
   async getMessagesByJobId(jobId) {
-    const list = loadStoredMessages();
-    return list.filter(m => m.jobId === jobId);
+    if (!jobId) return [];
+
+    try {
+      const res = await api.get(`/technician/jobs/${encodeURIComponent(jobId)}`);
+      const job = res?.data;
+      const notes = Array.isArray(job?.notes) ? job.notes : [];
+      return notes
+        .filter(n => typeof n?.text === 'string' && n.text.startsWith(SUPERVISOR_TAG_PREFIX))
+        .map(n => parseNoteToThread(n, job))
+        .filter(Boolean)
+        .reverse();
+    } catch {
+      return [];
+    }
   },
 
   async sendMessage(jobId, data) {
-    const list = loadStoredMessages();
-    const now = new Date().toISOString();
+    if (!jobId) {
+      throw new Error('Supervisor messaging endpoint is not yet available. Open a specific job to log a note for your supervisor.');
+    }
 
-    const newThread = {
-      id: `msg-thread-${Date.now()}`,
-      jobId,
-      reason: data.reason,
-      initialMessage: data.message,
-      status: 'SENT', // SENT, UNDER_REVIEW, RESPONDED, RESOLVED
-      createdAt: now,
-      technicianName: data.technicianName || 'Raju Kumar',
-      supervisorName: data.supervisorName || 'David Vance (Supervisor)',
-      nextAvailableDate: data.nextAvailableDate || null,
-      attachmentUrl: data.attachmentUrl || null,
-      messages: [
-        {
-          id: `m-${Date.now()}`,
-          senderRole: 'TECHNICIAN',
-          senderName: data.technicianName || 'Raju Kumar',
-          text: data.message,
-          timestamp: now
-        }
-      ]
+    const parts = [`[Supervisor Assistance Request - ${data.reason || 'General'}] ${data.message}`];
+    if (data.nextAvailableDate) {
+      parts.push(`Preferred availability: ${data.nextAvailableDate}`);
+    }
+    if (data.attachmentUrl) {
+      parts.push(`Attachment: ${data.attachmentUrl}`);
+    }
+
+    const text = parts.join(' | ');
+    const res = await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, { text });
+
+    if (!res?.success) {
+      throw new Error(res?.message || 'Failed to log supervisor assistance note on job.');
+    }
+
+    const notes = Array.isArray(res?.data?.notes) ? res.data.notes : [];
+    const latestNote = notes[notes.length - 1] || {
+      noteId: `note-${Date.now()}`,
+      text,
+      createdAt: new Date().toISOString(),
+      createdBy: data.technicianName || api.getUser()?.name || 'Technician'
     };
 
-    list.unshift(newThread);
-    saveStoredMessages(list);
-
-    // Simulate supervisor acknowledgment in dev mode after 2.5 seconds
-    setTimeout(() => {
-      const currentList = loadStoredMessages();
-      const target = currentList.find(t => t.id === newThread.id);
-      if (target && target.status === 'SENT') {
-        target.status = 'UNDER_REVIEW';
-        saveStoredMessages(currentList);
-        window.dispatchEvent(new CustomEvent('bee:supervisor-update', { detail: { jobId } }));
-      }
-    }, 2500);
-
-    return newThread;
+    return {
+      ...parseNoteToThread(latestNote, { publicId: jobId }),
+      notice: 'Dedicated supervisor chat API is not yet available; your message was saved as a progress note on this job.'
+    };
   },
 
-  async sendFollowUp(threadId, text, technicianName = 'Raju Kumar') {
-    const list = loadStoredMessages();
-    const target = list.find(t => t.id === threadId);
-    if (!target) throw new Error('Message thread not found');
+  async sendFollowUp(threadId, text, technicianName, jobId) {
+    if (!jobId) {
+      throw new Error('Dedicated supervisor messaging endpoint is not yet available.');
+    }
 
-    const now = new Date().toISOString();
-    const newMsg = {
-      id: `m-${Date.now()}`,
-      senderRole: 'TECHNICIAN',
-      senderName: technicianName,
-      text,
-      timestamp: now
-    };
+    const formatted = `[Supervisor Assistance Request - Follow-up] ${text}`;
+    const res = await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, {
+      text: formatted
+    });
 
-    target.messages.push(newMsg);
-    target.status = 'SENT';
-    saveStoredMessages(list);
+    if (!res?.success) {
+      throw new Error(res?.message || 'Failed to add follow-up note.');
+    }
 
-    return target;
+    return res.data;
   }
 };
