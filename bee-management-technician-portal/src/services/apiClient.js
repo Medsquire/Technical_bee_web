@@ -13,7 +13,7 @@ export const WEB_API_BASE = (
   ''
 ).replace(/\/+$/, '');
 
-export const isMockEnabled = import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true';
+export const isMockEnabled = false;
 
 const API_PREFIX = '/api/v1';
 const TOKEN_KEY = 'bee_tech_token';
