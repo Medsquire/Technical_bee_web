@@ -29,8 +29,8 @@ export function normalizeUser(rawUser) {
     email: rawUser.email || '',
     phone: rawUser.phone || '',
     role,
-    roleTitle: rawUser.roleTitle || ROLE_TITLE_MAP[role] || role.replace(/_/g, ' '),
-    roleCategory: rawUser.roleCategory || skills[0] || '',
+    roleTitle: rawUser.roleTitle || rawUser.title || ROLE_TITLE_MAP[role] || role.replace(/_/g, ' '),
+    roleCategory: rawUser.roleCategory || rawUser.title || skills[0] || '',
     skills,
     assignedProperties,
     active: rawUser.active !== undefined ? rawUser.active : true

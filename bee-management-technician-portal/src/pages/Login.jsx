@@ -180,7 +180,7 @@ export default function Login() {
               margin: '0 0 24px 0',
               fontWeight: 500
             }}>
-              Sign in with your assigned technician account.
+            
             </p>
 
             {/* Error Message */}
@@ -214,7 +214,7 @@ export default function Login() {
                   color: '#334155',
                   marginBottom: '6px'
                 }}>
-                  Mobile number or email
+                  Phone Number or Email
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -340,7 +340,7 @@ export default function Login() {
               </div>
 
               {/* 3. Keep Session Active Checkbox */}
-              <div style={{ display: 'flex', alignItems: 'center', marginTop: '-2px' }}>
+              {/* <div style={{ display: 'flex', alignItems: 'center', marginTop: '-2px' }}>
                 <label style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -365,7 +365,7 @@ export default function Login() {
                   />
                   <span>Keep session active</span>
                 </label>
-              </div>
+              </div> */}
 
               {/* 4. Sign in Button */}
               <button
