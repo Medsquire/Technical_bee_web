@@ -41,7 +41,7 @@ export const authService = {
   async login(email, password) {
     const cleanEmail = (email || '').trim();
     if (!cleanEmail) {
-      throw new Error('Please enter your registered email address.');
+      throw new Error('Please enter your registered mobile number or email address.');
     }
     if (!password) {
       throw new Error('Please enter your password.');

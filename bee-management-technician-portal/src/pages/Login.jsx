@@ -214,7 +214,7 @@ export default function Login() {
                   color: '#334155',
                   marginBottom: '6px'
                 }}>
-                  Technician email or phone
+                  Mobile number or email
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -225,7 +225,7 @@ export default function Login() {
                       setEmail(e.target.value);
                       setError('');
                     }}
-                    placeholder="technician@bee.community"
+                    placeholder="Enter mobile number or email"
                     style={{
                       width: '100%',
                       padding: '12px 14px 12px 42px',
