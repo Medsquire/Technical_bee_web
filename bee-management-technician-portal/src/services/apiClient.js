@@ -172,7 +172,8 @@ class ApiClient {
       const response = await fetch(url, config);
 
       if (response.status === 401) {
-        const isAuthPublicEndpoint = endpoint.includes('/auth/login') || endpoint.includes('/auth/refresh');
+        const lowerEndpoint = endpoint.toLowerCase();
+        const isAuthPublicEndpoint = lowerEndpoint.includes('/auth/login') || lowerEndpoint.includes('/auth/refresh');
         if (!_retry && !isAuthPublicEndpoint) {
           const refreshed = await this.refreshAccessToken();
           if (refreshed) {

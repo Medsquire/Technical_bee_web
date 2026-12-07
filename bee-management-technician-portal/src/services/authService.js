@@ -1,5 +1,5 @@
-// Authentication Service for BEE Technician Portal
-import { api } from './apiClient';
+// Authentication Service for BEE Technician Portal (SQL Web API /api/Auth/*)
+import { api, WEB_API_BASE } from './apiClient';
 
 const ALLOWED_PORTAL_ROLES = new Set(['TECHNICIAN', 'AGENCY_ADMIN', 'AGENCY_SUPERVISOR']);
 
@@ -47,12 +47,16 @@ export const authService = {
       throw new Error('Please enter your password.');
     }
 
-    const response = await api.post('/auth/login', {
+    if (!WEB_API_BASE) {
+      throw new Error('Web API base URL is not configured for SQL authentication.');
+    }
+
+    const response = await api.post(`${WEB_API_BASE}/api/Auth/login`, {
       email: cleanEmail,
       password
     });
 
-    const accessToken = response?.data?.accessToken || response?.data?.token;
+    const accessToken = response?.data?.accessToken || response?.data?.token || response?.data?.user?.token;
     const refreshToken = response?.data?.refreshToken;
     const rawUser = response?.data?.user;
 
@@ -86,7 +90,7 @@ export const authService = {
     if (!api.getToken()) return null;
 
     try {
-      const response = await api.get('/auth/me');
+      const response = await api.get(`${WEB_API_BASE}/api/Auth/me`);
       if (response?.success && response?.data) {
         const merged = normalizeUser({
           ...api.getUser(),
