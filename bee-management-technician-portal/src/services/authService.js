@@ -78,6 +78,46 @@ export const authService = {
     return { success: true, user: normalizedUser, source: 'backend' };
   },
 
+  async otpLogin(phone, otp) {
+    const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+    const cleanOtp = String(otp || '').trim();
+    if (cleanPhone.length < 10) {
+      throw new Error('Please enter a valid 10-digit registered mobile number.');
+    }
+    if (!cleanOtp) {
+      throw new Error('Please enter the 6-digit OTP (default: 123456).');
+    }
+    if (!WEB_API_BASE) {
+      throw new Error('Web API base URL is not configured for SQL authentication.');
+    }
+
+    const response = await api.post(`${WEB_API_BASE}/api/Auth/otp-login`, {
+      phone: cleanPhone,
+      otp: cleanOtp
+    });
+
+    const accessToken = response?.data?.accessToken || response?.data?.token || response?.data?.user?.token;
+    const refreshToken = response?.data?.refreshToken;
+    const rawUser = response?.data?.user;
+
+    if (!response?.success || !accessToken || !rawUser) {
+      throw new Error(response?.message || 'Invalid phone number or OTP.');
+    }
+
+    const normalizedUser = normalizeUser(rawUser);
+    if (!ALLOWED_PORTAL_ROLES.has(normalizedUser.role)) {
+      throw new Error(`Access denied: role "${normalizedUser.role}" is not permitted in the Technician Portal.`);
+    }
+
+    api.setToken(accessToken);
+    if (refreshToken) {
+      api.setRefreshToken(refreshToken);
+    }
+    api.setUser(normalizedUser);
+
+    return { success: true, user: normalizedUser, source: 'backend' };
+  },
+
   getCurrentUser() {
     return api.getUser();
   },

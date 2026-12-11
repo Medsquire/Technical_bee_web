@@ -3,30 +3,58 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   Mail,
+  Phone,
   Lock,
+  ShieldCheck,
   Eye,
   EyeOff,
-  ArrowRight,
   AlertCircle
 } from 'lucide-react';
 
 export default function Login() {
+  const [authMode, setAuthMode] = useState('otp'); // 'otp' | 'password'
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepActive, setKeepActive] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const { login } = useAuth();
+  const { login, loginWithOtp } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
+    if (authMode === 'otp') {
+      const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+      const cleanOtp = otp.trim();
+      if (cleanPhone.length < 10) {
+        setError('Please enter a valid 10-digit registered mobile number.');
+        return;
+      }
+      if (!cleanOtp) {
+        setError('Please enter the 6-digit OTP (default: 123456).');
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        await loginWithOtp(cleanPhone, cleanOtp);
+        navigate('/');
+      } catch (err) {
+        setError(err.message || 'OTP login failed. Please check your mobile number and OTP (123456).');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setError('Please enter your agency email address.');
+      setError('Please enter your registered mobile number or email address.');
       return;
     }
     if (!password) {
@@ -39,7 +67,7 @@ export default function Login() {
       await login(cleanEmail, password, keepActive);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Login failed. Please verify your email and password.');
+      setError(err.message || 'Login failed. Please verify your credentials.');
     } finally {
       setSubmitting(false);
     }
@@ -202,142 +230,312 @@ export default function Login() {
               </div>
             )}
 
+            {/* Login Mode Toggle (OTP Default 123456 vs Password) */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '6px',
+              backgroundColor: '#F1F5F9',
+              padding: '4px',
+              borderRadius: '12px',
+              marginBottom: '18px'
+            }}>
+              <button
+                type="button"
+                onClick={() => { setAuthMode('otp'); setError(''); }}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '9px',
+                  border: 'none',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  backgroundColor: authMode === 'otp' ? '#FFFFFF' : 'transparent',
+                  color: authMode === 'otp' ? '#2563EB' : '#64748B',
+                  boxShadow: authMode === 'otp' ? '0 1px 4px rgba(15,23,42,0.08)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                OTP Login (123456)
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAuthMode('password'); setError(''); }}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '9px',
+                  border: 'none',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  backgroundColor: authMode === 'password' ? '#FFFFFF' : 'transparent',
+                  color: authMode === 'password' ? '#2563EB' : '#64748B',
+                  boxShadow: authMode === 'password' ? '0 1px 4px rgba(15,23,42,0.08)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                Password
+              </button>
+            </div>
+
             {/* Login Form */}
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
-              {/* 1. Email Address Field */}
-              <div>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  color: '#334155',
-                  marginBottom: '6px'
-                }}>
-                  Phone Number or Email
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    value={email}
-                    autoComplete="username"
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError('');
-                    }}
-                    placeholder="Enter mobile number or email"
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px 12px 42px',
-                      borderRadius: '12px',
-                      border: '1.5px solid #E2E8F0',
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      outline: 'none',
-                      backgroundColor: '#FFFFFF',
-                      color: '#0F172A',
-                      boxSizing: 'border-box',
-                      transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = '#2563EB';
-                      e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = '#E2E8F0';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                    required
-                  />
-                  <Mail
-                    size={17}
-                    style={{
-                      position: 'absolute',
-                      left: '14px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: '#94A3B8'
-                    }}
-                  />
-                </div>
-              </div>
+              {authMode === 'otp' ? (
+                <>
+                  {/* 1. Mobile Number Field */}
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      marginBottom: '6px'
+                    }}>
+                      Registered Mobile Number
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type="tel"
+                        value={phone}
+                        autoComplete="tel"
+                        onChange={(e) => {
+                          setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                          setError('');
+                        }}
+                        placeholder="Enter 10-digit mobile (e.g. 9848033001)"
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px 12px 42px',
+                          borderRadius: '12px',
+                          border: '1.5px solid #E2E8F0',
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          outline: 'none',
+                          backgroundColor: '#FFFFFF',
+                          color: '#0F172A',
+                          boxSizing: 'border-box',
+                          transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                        }}
+                        onFocus={(e) => {
+                          e.target.style.borderColor = '#2563EB';
+                          e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                        }}
+                        onBlur={(e) => {
+                          e.target.style.borderColor = '#E2E8F0';
+                          e.target.style.boxShadow = 'none';
+                        }}
+                        required
+                      />
+                      <Phone
+                        size={17}
+                        style={{
+                          position: 'absolute',
+                          left: '14px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          color: '#94A3B8'
+                        }}
+                      />
+                    </div>
+                  </div>
 
-              {/* 2. Password Field */}
-              <div>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  color: '#334155',
-                  marginBottom: '6px'
-                }}>
-                  Password
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    autoComplete="current-password"
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError('');
-                    }}
-                    placeholder="••••••••••"
-                    style={{
-                      width: '100%',
-                      padding: '12px 42px 12px 42px',
-                      borderRadius: '12px',
-                      border: '1.5px solid #E2E8F0',
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      outline: 'none',
-                      backgroundColor: '#FFFFFF',
-                      color: '#0F172A',
-                      boxSizing: 'border-box',
-                      transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = '#2563EB';
-                      e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = '#E2E8F0';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                    required
-                  />
-                  <Lock
-                    size={17}
-                    style={{
-                      position: 'absolute',
-                      left: '14px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: '#94A3B8'
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(prev => !prev)}
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                    style={{
-                      position: 'absolute',
-                      right: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: '#94A3B8',
-                      cursor: 'pointer',
-                      padding: '4px',
-                      display: 'flex',
-                      alignItems: 'center'
-                    }}
-                  >
-                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </div>
+                  {/* 2. 6-Digit OTP Field */}
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      marginBottom: '6px'
+                    }}>
+                      6-Digit OTP <span style={{ color: '#2563EB', fontWeight: 600 }}>(Default: 123456)</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otp}
+                        onChange={(e) => {
+                          setOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          setError('');
+                        }}
+                        placeholder="Enter OTP (123456)"
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px 12px 42px',
+                          borderRadius: '12px',
+                          border: '1.5px solid #E2E8F0',
+                          fontSize: '0.95rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.2em',
+                          outline: 'none',
+                          backgroundColor: '#FFFFFF',
+                          color: '#0F172A',
+                          boxSizing: 'border-box',
+                          transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                        }}
+                        onFocus={(e) => {
+                          e.target.style.borderColor = '#2563EB';
+                          e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                        }}
+                        onBlur={(e) => {
+                          e.target.style.borderColor = '#E2E8F0';
+                          e.target.style.boxShadow = 'none';
+                        }}
+                        required
+                      />
+                      <ShieldCheck
+                        size={17}
+                        style={{
+                          position: 'absolute',
+                          left: '14px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          color: '#2563EB'
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* 1. Email / Phone Field */}
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      marginBottom: '6px'
+                    }}>
+                      Phone Number or Email
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type="text"
+                        value={email}
+                        autoComplete="username"
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setError('');
+                        }}
+                        placeholder="Enter mobile number or email"
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px 12px 42px',
+                          borderRadius: '12px',
+                          border: '1.5px solid #E2E8F0',
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          outline: 'none',
+                          backgroundColor: '#FFFFFF',
+                          color: '#0F172A',
+                          boxSizing: 'border-box',
+                          transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                        }}
+                        onFocus={(e) => {
+                          e.target.style.borderColor = '#2563EB';
+                          e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                        }}
+                        onBlur={(e) => {
+                          e.target.style.borderColor = '#E2E8F0';
+                          e.target.style.boxShadow = 'none';
+                        }}
+                        required
+                      />
+                      <Mail
+                        size={17}
+                        style={{
+                          position: 'absolute',
+                          left: '14px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          color: '#94A3B8'
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* 2. Password Field */}
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      marginBottom: '6px'
+                    }}>
+                      Password
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        autoComplete="current-password"
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setError('');
+                        }}
+                        placeholder="••••••••••"
+                        style={{
+                          width: '100%',
+                          padding: '12px 42px 12px 42px',
+                          borderRadius: '12px',
+                          border: '1.5px solid #E2E8F0',
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          outline: 'none',
+                          backgroundColor: '#FFFFFF',
+                          color: '#0F172A',
+                          boxSizing: 'border-box',
+                          transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
+                        }}
+                        onFocus={(e) => {
+                          e.target.style.borderColor = '#2563EB';
+                          e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                        }}
+                        onBlur={(e) => {
+                          e.target.style.borderColor = '#E2E8F0';
+                          e.target.style.boxShadow = 'none';
+                        }}
+                        required
+                      />
+                      <Lock
+                        size={17}
+                        style={{
+                          position: 'absolute',
+                          left: '14px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          color: '#94A3B8'
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(prev => !prev)}
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute',
+                          right: '12px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'none',
+                          border: 'none',
+                          color: '#94A3B8',
+                          cursor: 'pointer',
+                          padding: '4px',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* 3. Keep Session Active Checkbox */}
               {/* <div style={{ display: 'flex', alignItems: 'center', marginTop: '-2px' }}>

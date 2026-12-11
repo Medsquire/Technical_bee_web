@@ -55,6 +55,17 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithOtp = async (phone, otp) => {
+    setLoading(true);
+    try {
+      const result = await authService.otpLogin(phone, otp);
+      setUser(result.user);
+      return result;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = () => {
     authService.logout();
     setUser(null);
@@ -67,7 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, backendOnline, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, backendOnline, login, loginWithOtp, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );
