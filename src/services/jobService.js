@@ -1,8 +1,305 @@
 // Job Service
-// Integrated with live REST APIs (/api/v1/technician/jobs)
+// Integrated with live REST APIs (/api/v1/technician/jobs) and SQL Web API (/api/Maintenance)
 
-import { api } from './apiClient';
+import { api, WEB_API_BASE, REST_API_BASE } from './apiClient';
 import { resolveUploadUrl } from './uploadService';
+
+export function isSqlMaintenanceId(jobId) {
+  const s = String(jobId || '').trim();
+  return /^\d+$/.test(s) || /^maint-/i.test(s) || /^MNT-/i.test(s);
+}
+
+async function sqlFetch(path, options = {}) {
+  if (!WEB_API_BASE) {
+    throw new Error('Web API URL is not configured.');
+  }
+  const token = api.getToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+  const method = (options.method || 'GET').toUpperCase();
+  const config = {
+    method,
+    headers,
+    ...(options.body !== undefined && method !== 'GET' && method !== 'HEAD'
+      ? { body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body) }
+      : {}),
+  };
+  const res = await fetch(`${WEB_API_BASE}${path}`, config);
+  const rawText = await res.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    data = { message: rawText };
+  }
+  if (!res.ok || data?.success === false) {
+    throw new Error(data?.message || data?.error || `Web API error ${res.status}`);
+  }
+  return data?.data ?? data;
+}
+
+async function safeFetchRestJobs() {
+  try {
+    const token = api.getToken();
+    const base = REST_API_BASE ? `${REST_API_BASE}/api/v1` : '/api/v1';
+    const res = await fetch(`${base}/technician/jobs?page=1&limit=50`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) return [];
+    const payload = await res.json().catch(() => ({}));
+    const rawList = Array.isArray(payload?.data)
+      ? payload.data
+      : (payload?.data?.jobs || payload?.data?.items || []);
+    return Array.isArray(rawList) ? rawList.map(normalizeJob).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function extractStaffNumericId(user = {}) {
+  const email = String(user?.email || '');
+  const staffMatch = email.match(/^staff\.(\d+)@/i);
+  if (staffMatch) return staffMatch[1];
+  const emp = String(user?.employeeNumber || '').trim();
+  if (/^\d+$/.test(emp)) return emp;
+  return '';
+}
+
+function doesSqlTicketMatchUser(rawTicket, currentUser) {
+  if (!rawTicket || !currentUser) return false;
+  const role = String(currentUser.role || '').toUpperCase();
+  const rawList = Array.isArray(rawTicket.assignedPersonnel)
+    ? rawTicket.assignedPersonnel
+    : [];
+  const assignedList = rawList.flatMap((entry) => String(entry || '').split(',')).map((s) => s.trim()).filter(Boolean);
+
+  if (role === 'AGENCY_ADMIN' || role === 'AGENCY_SUPERVISOR') {
+    return Boolean(rawTicket.assignedAgencyId || assignedList.length > 0);
+  }
+
+  if (assignedList.length === 0) return false;
+
+  const userName = String(currentUser.name || '').trim().toLowerCase();
+  const userId = String(currentUser.userId || currentUser.id || '').trim().toLowerCase();
+  const staffNum = extractStaffNumericId(currentUser);
+
+  return assignedList.some((entry) => {
+    const rawEntry = String(entry || '').trim().toLowerCase();
+    if (!rawEntry) return false;
+    const strippedName = rawEntry.replace(/^\[\d+\]\s*/, '').trim();
+    if (userName && (rawEntry === userName || strippedName === userName || rawEntry.includes(userName))) {
+      return true;
+    }
+    if (userId && (rawEntry === userId || rawEntry.includes(`[${userId}]`))) {
+      return true;
+    }
+    if (staffNum && (rawEntry === staffNum || rawEntry.includes(`[${staffNum}]`))) {
+      return true;
+    }
+    return false;
+  });
+}
+
+function mapSqlStatusToPortal(sqlStatus) {
+  const s = String(sqlStatus || '').trim().toLowerCase();
+  if (s === 'in progress' || s === 'in_progress') return 'IN_PROGRESS';
+  if (s === 'on hold' || s === 'on_hold' || s === 'hold') return 'ON_HOLD';
+  if (s === 'resolved' || s === 'completed') return 'COMPLETED';
+  if (s === 'verified') return 'VERIFIED';
+  if (s === 'closed') return 'CLOSED';
+  return 'ASSIGNED';
+}
+
+function mapPortalStatusToSql(portalStatus) {
+  const s = String(portalStatus || '').trim().toUpperCase();
+  if (s === 'IN_PROGRESS') return 'In Progress';
+  if (s === 'ON_HOLD') return 'On Hold';
+  if (s === 'COMPLETED' || s === 'RESOLVED') return 'Completed';
+  if (s === 'CLOSED' || s === 'VERIFIED') return 'Closed';
+  return 'Assigned';
+}
+
+function parseSqlLocation(raw) {
+  const loc = String(raw.locationDescription || '').trim();
+  const parts = loc.split('·').map((p) => p.trim()).filter(Boolean);
+  let tower = raw.blockName || '';
+  if (!tower) {
+    tower = parts.find((p) => /^(tower|block|wing)\b/i.test(p)) || '';
+  }
+  const flatNo = String(raw.flatNumber || '').trim();
+  const flatDisplay = flatNo ? (flatNo.toLowerCase().startsWith('flat') ? flatNo : `Flat ${flatNo}`) : '';
+  const unitDisplay = [tower, flatDisplay].filter(Boolean).join(' · ') || loc || 'Location TBD';
+  return { tower, unitDisplay };
+}
+
+export function normalizeSqlMaintenanceTicket(raw, currentUser = null) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const user = currentUser || api.getUser() || {};
+  const id = String(raw.id);
+  const ticketNo = raw.ticketNumber || `MNT-${id}`;
+  const status = mapSqlStatusToPortal(raw.status);
+  const priorityRaw = String(raw.priority || 'Medium').toUpperCase();
+  const priority = priorityRaw === 'URGENT' || priorityRaw === 'CRITICAL' ? 'URGENT' : priorityRaw;
+
+  const { tower, unitDisplay } = parseSqlLocation(raw);
+  const attachments = normalizePhotoList(raw.attachments || [], 'RESIDENT');
+  const feedbackList = Array.isArray(raw.adminFeedback) ? raw.adminFeedback : [];
+
+  const visibleNotes = feedbackList
+    .filter((f) => !(typeof f.message === 'string' && f.message.startsWith('[Supervisor Assistance Request')))
+    .map((f, idx) => ({
+      noteId: f.id || `fb-${idx}`,
+      text: f.message || '',
+      createdAt: f.timestamp || raw.reportedDate || new Date().toISOString(),
+      createdBy: f.adminName || 'Technician',
+    }));
+
+  const workUpdates = visibleNotes.map((n, idx) => ({
+    id: n.noteId || `upd-${idx}`,
+    stage: 'Progress Note',
+    description: n.text,
+    updatedAt: n.createdAt,
+    createdBy: n.createdBy,
+  }));
+
+  const timeline = [
+    {
+      id: 'tl-assigned',
+      title: 'Job Assigned',
+      description: raw.description || `Assigned to ${(raw.assignedPersonnel || []).join(', ') || user.name || 'Technician'}.`,
+      timestamp: raw.reportedDate || new Date().toISOString(),
+      user: raw.assignedAgencyName || 'Agency Dispatch',
+    },
+    ...visibleNotes.map((n, idx) => ({
+      id: n.noteId || `tl-fb-${idx}`,
+      title: 'Work Update Logged',
+      description: n.text,
+      timestamp: n.createdAt,
+      user: n.createdBy,
+    })),
+  ];
+
+  const holdFeedback = [...feedbackList].reverse().find((f) => String(f.status || '').toLowerCase() === 'on hold');
+  const holdInfo = status === 'ON_HOLD'
+    ? {
+        reason: holdFeedback?.message || 'On Hold',
+        explanation: holdFeedback?.message || 'Placed on hold by technician',
+        nextAction: '',
+        reportedAt: holdFeedback?.timestamp || raw.reportedDate || null,
+      }
+    : null;
+
+  const completion = (status === 'COMPLETED' || status === 'VERIFIED' || status === 'CLOSED')
+    ? {
+        submittedAt: raw.completedDate || new Date().toISOString(),
+        description: raw.resolutionNotes || visibleNotes[visibleNotes.length - 1]?.text || 'Work completed.',
+        cause: '',
+        repairPerformed: raw.resolutionNotes || visibleNotes[visibleNotes.length - 1]?.text || 'Resolved.',
+        partsUsed: [],
+        remarks: '',
+        afterPhotos: [],
+      }
+    : null;
+
+  const verification = status === 'COMPLETED'
+    ? {
+        status: 'AWAITING_VERIFICATION',
+        submittedAt: raw.completedDate || new Date().toISOString(),
+        verifiedAt: null,
+        remarks: 'Completion report submitted. Awaiting supervisor and resident review.',
+        verifiedBy: null,
+      }
+    : (status === 'VERIFIED' || status === 'CLOSED')
+      ? {
+          status: 'VERIFIED',
+          submittedAt: raw.completedDate || new Date().toISOString(),
+          verifiedAt: raw.completedDate || new Date().toISOString(),
+          remarks: 'Work verified and closed.',
+          verifiedBy: raw.assignedAgencyName || 'Operations Supervisor',
+        }
+      : null;
+
+  const paddedNum = /^\d+$/.test(id) ? id.padStart(3, '0') : id;
+  const serviceOrderId = `SO-${paddedNum}-01`;
+  const whenToGo = raw.scheduledDate
+    ? (raw.scheduledTime ? `${raw.scheduledDate} · ${raw.scheduledTime}` : raw.scheduledDate)
+    : 'Schedule TBD';
+
+  const rawReported = String(raw.reportedBy || '').trim();
+  const isCommonArea =
+    String(raw.blockName || '').toLowerCase().includes('common') ||
+    String(raw.locationDescription || '').toLowerCase().includes('common') ||
+    !raw.flatNumber;
+  const requesterName =
+    rawReported && !/^facility team$/i.test(rawReported)
+      ? rawReported
+      : (isCommonArea ? 'RWA Management' : 'Resident');
+
+  return {
+    ...raw,
+    _source: 'sql_maintenance',
+    id,
+    displayId: `WO-${ticketNo}`,
+    serviceOrderId,
+    workOrderId: `WO-${ticketNo}`,
+    serviceRequestId: id,
+    complaintId: ticketNo,
+    complaintTitle: raw.title || raw.category || `Maintenance Request #${id}`,
+    originalDescription: raw.description || '',
+    instructions: raw.description || '',
+    serviceCategory: raw.category || 'Maintenance',
+    subCategory: raw.category || 'Field Service',
+    role: user?.role || 'TECHNICIAN',
+    priority,
+    status,
+    property: {
+      id: raw.apartmentId || '',
+      name: raw.apartmentName || 'Assigned Property',
+      tower,
+      unit: unitDisplay,
+      address: '',
+      exactLocation: raw.locationDescription || '',
+    },
+    resident: {
+      name: requesterName,
+      contactNumber: '',
+      email: '',
+    },
+    technician: {
+      id: String(user?.userId || user?.id || ''),
+      name: (raw.assignedPersonnel || []).join(', ') || user?.name || 'Technician',
+      role: user?.role || 'TECHNICIAN',
+    },
+    supervisor: {
+      name: raw.assignedAgencyName || 'Operations Supervisor',
+    },
+    reportedAt: raw.reportedDate || new Date().toISOString(),
+    assignedAt: raw.reportedDate || raw.scheduledDate || new Date().toISOString(),
+    deadline: raw.scheduledDate || raw.reportedDate || new Date().toISOString(),
+    whenToGo,
+    gatePassId: null,
+    gateEntryOtp: null,
+    technicianNote: visibleNotes.length > 0 ? visibleNotes[visibleNotes.length - 1].text : '',
+    notes: visibleNotes,
+    beforePhotos: attachments,
+    afterPhotos: [],
+    attachments,
+    neededItems: [],
+    holdInfo,
+    workUpdates,
+    completion,
+    verification,
+    timeline,
+  };
+}
 
 function normalizePhoto(photo, idx, defaultSource = 'TECHNICIAN') {
   if (!photo) return null;
@@ -66,7 +363,7 @@ export function normalizeJob(raw) {
       : (raw.serviceRequest && typeof raw.serviceRequest === 'object' ? raw.serviceRequest : null);
 
   const id = raw.publicId || raw.id || raw._id || '';
-  const displayId = raw.publicId || raw.serviceOrderId || raw.displayId || id;
+  const displayId = raw.serviceOrderId || raw.publicId || raw.displayId || id;
   const workOrderId = typeof raw.workOrderId === 'string'
     ? raw.workOrderId
     : (workOrder?.publicId || workOrder?.id || workOrder?._id || '');
@@ -80,9 +377,10 @@ export function normalizeJob(raw) {
   const flatOrUnit = propSrc.unit || (propSrc.flatNumber ? `Flat ${propSrc.flatNumber}` : '') || propSrc.placeName || propSrc.floor || '';
   const unitDisplay = [tower && !flatOrUnit.includes(tower) ? tower : '', flatOrUnit].filter(Boolean).join(' · ') || 'Location TBD';
 
-  const resSrc = raw.resident || serviceRequest?.resident || {};
+  const resSrc = raw.resident || serviceRequest?.resident || serviceRequest?.requester || {};
+  const rawResidentName = resSrc.name || serviceRequest?.requesterName || raw.requesterName || '';
   const resident = {
-    name: resSrc.name || serviceRequest?.requesterName || raw.requesterName || 'Resident / Site Contact',
+    name: rawResidentName && !/^facility team$/i.test(rawResidentName) ? rawResidentName : 'Resident',
     contactNumber: resSrc.contactNumber || resSrc.phone || serviceRequest?.requesterPhone || raw.requesterPhone || '',
     email: resSrc.email || serviceRequest?.requesterEmail || ''
   };
@@ -94,7 +392,7 @@ export function normalizeJob(raw) {
   ).toUpperCase();
 
   const residentPhotos = normalizePhotoList(
-    serviceRequest?.attachments || serviceRequest?.photos || [],
+    serviceRequest?.attachments || serviceRequest?.photos || serviceRequest?.images || [],
     'RESIDENT'
   );
   const techBeforePhotos = normalizePhotoList(raw.beforePhotos || [], 'TECHNICIAN');
@@ -298,17 +596,36 @@ export const Workservice = {
       throw new Error('Please sign in to view assigned jobs.');
     }
 
-    const res = await api.get('/technician/jobs', { page: 1, limit: 50 });
-    const rawList = Array.isArray(res?.data)
-      ? res.data
-      : (res?.data?.jobs || res?.data?.items || []);
+    const [sqlTickets, restJobs] = await Promise.all([
+      WEB_API_BASE
+        ? sqlFetch('/api/Maintenance?pageSize=100')
+            .then((data) => {
+              const items = Array.isArray(data) ? data : (data?.items || []);
+              return items
+                .filter((item) => doesSqlTicketMatchUser(item, currentUser))
+                .map((item) => normalizeSqlMaintenanceTicket(item, currentUser))
+                .filter(Boolean);
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      safeFetchRestJobs(),
+    ]);
 
-    let jobs = rawList.map(normalizeJob).filter(Boolean);
+    const seenKeys = new Set();
+    let jobs = [];
+    [...sqlTickets, ...restJobs].forEach((job) => {
+      const dedupeKey = String(job.complaintId || job.id || '').toLowerCase();
+      if (dedupeKey && seenKeys.has(dedupeKey)) return;
+      if (dedupeKey) seenKeys.add(dedupeKey);
+      jobs.push(job);
+    });
 
     if (filters.search) {
       const q = filters.search.toLowerCase().trim();
       jobs = jobs.filter(j =>
         (j.displayId && j.displayId.toLowerCase().includes(q)) ||
+        (j.serviceOrderId && j.serviceOrderId.toLowerCase().includes(q)) ||
+        (j.workOrderId && j.workOrderId.toLowerCase().includes(q)) ||
         j.id.toLowerCase().includes(q) ||
         (j.complaintId && j.complaintId.toLowerCase().includes(q)) ||
         j.complaintTitle.toLowerCase().includes(q) ||
@@ -322,6 +639,12 @@ export const Workservice = {
       jobs = jobs.filter(j => {
         if (filters.status === 'PENDING' || filters.status === 'ASSIGNED') {
           return j.status === 'ASSIGNED' || j.status === 'PENDING';
+        }
+        if (filters.status === 'COMPLETED') {
+          return j.status === 'COMPLETED' || j.status === 'VERIFIED';
+        }
+        if (filters.status === 'CLOSED') {
+          return j.status === 'CLOSED';
         }
         return j.status === filters.status;
       });
@@ -343,14 +666,52 @@ export const Workservice = {
   },
 
   async getJobById(jobId) {
-    const res = await api.get(`/technician/jobs/${encodeURIComponent(jobId)}`);
-    if (!res?.success || !res?.data) {
-      throw new Error(res?.message || `Job ${jobId} not found.`);
+    const currentUser = api.getUser();
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const detail = await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}`);
+      if (!detail) {
+        throw new Error(`Job ${jobId} not found.`);
+      }
+      return normalizeSqlMaintenanceTicket(detail, currentUser);
     }
-    return normalizeJob(res.data);
+    try {
+      const res = await api.get(`/technician/jobs/${encodeURIComponent(jobId)}`);
+      if (res?.success && res?.data) {
+        return normalizeJob(res.data);
+      }
+    } catch (err) {
+      if (WEB_API_BASE) {
+        const detail = await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}`).catch(() => null);
+        if (detail) return normalizeSqlMaintenanceTicket(detail, currentUser);
+      }
+      throw err;
+    }
+    throw new Error(`Job ${jobId} not found.`);
   },
 
   async startWork(jobId, inspectionData = {}) {
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/status`, {
+        method: 'PATCH',
+        body: { status: 'In Progress' },
+      });
+      const noteParts = [];
+      if (inspectionData.preliminaryDiagnosis) noteParts.push(`Diagnosis: ${inspectionData.preliminaryDiagnosis}`);
+      if (inspectionData.notes) noteParts.push(`Inspection Notes: ${inspectionData.notes}`);
+      if (inspectionData.toolsRequired) noteParts.push(`Tools Required: ${inspectionData.toolsRequired}`);
+      if (inspectionData.additionalNotes) noteParts.push(`Additional Notes: ${inspectionData.additionalNotes}`);
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+        method: 'POST',
+        body: {
+          adminName: currentUser?.name || 'Technician',
+          message: noteParts.length > 0 ? noteParts.join(' | ') : 'Technician started work on site.',
+          status: 'In Progress',
+        },
+      }).catch(() => {});
+      return this.getJobById(jobId);
+    }
+
     const checkInBody = {};
     if (inspectionData.latitude !== undefined) checkInBody.latitude = inspectionData.latitude;
     if (inspectionData.longitude !== undefined) checkInBody.longitude = inspectionData.longitude;
@@ -394,6 +755,19 @@ export const Workservice = {
       throw new Error('Progress update text is required.');
     }
 
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+        method: 'POST',
+        body: {
+          adminName: currentUser?.name || 'Technician',
+          message: text,
+          status: 'In Progress',
+        },
+      });
+      return this.getJobById(jobId);
+    }
+
     await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, { text });
 
     if (Array.isArray(updateData.evidence) && updateData.evidence.length > 0) {
@@ -404,6 +778,28 @@ export const Workservice = {
   },
 
   async putOnHold(jobId, holdData = {}) {
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/status`, {
+        method: 'PATCH',
+        body: { status: 'On Hold' },
+      });
+      const holdSummary = [
+        holdData.reason || 'On Hold',
+        holdData.explanation || '',
+        holdData.nextAction ? `Next: ${holdData.nextAction}` : '',
+      ].filter(Boolean).join(' — ');
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+        method: 'POST',
+        body: {
+          adminName: currentUser?.name || 'Technician',
+          message: holdSummary,
+          status: 'On Hold',
+        },
+      }).catch(() => {});
+      return this.getJobById(jobId);
+    }
+
     await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/hold`, {
       reason: holdData.reason || 'On Hold',
       explanation: holdData.explanation || '',
@@ -418,6 +814,25 @@ export const Workservice = {
   },
 
   async resumeWork(jobId, note = '') {
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/status`, {
+        method: 'PATCH',
+        body: { status: 'In Progress' },
+      });
+      if (note && note.trim()) {
+        await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+          method: 'POST',
+          body: {
+            adminName: currentUser?.name || 'Technician',
+            message: note.trim(),
+            status: 'In Progress',
+          },
+        }).catch(() => {});
+      }
+      return this.getJobById(jobId);
+    }
+
     await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/resume`, {});
     if (note && note.trim()) {
       await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, {
@@ -430,8 +845,44 @@ export const Workservice = {
   async setStatus(jobId, newStatus, { reason = '', explanation = '', nextAction = '', note = '' } = {}) {
     const currentJob = await this.getJobById(jobId);
 
+    if (newStatus === 'CLOSED') {
+      throw new Error('Only the requester who gave the work can mark a completed request as Closed.');
+    }
+
+    if (currentJob.status === 'CLOSED') {
+      throw new Error('This work has already been closed by the requester and cannot be modified.');
+    }
+
     if (newStatus === currentJob.status) {
       return { updatedJob: currentJob, pausedJob: null };
+    }
+
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      if (newStatus === 'ASSIGNED') {
+        throw new Error('Cannot revert an active or completed job back to Pending/Assigned.');
+      }
+      const currentUser = api.getUser();
+      const sqlStatus = mapPortalStatusToSql(newStatus);
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/status`, {
+        method: 'PATCH',
+        body: { status: sqlStatus },
+      });
+      const msg =
+        newStatus === 'ON_HOLD'
+          ? [reason || 'Placed on hold', explanation].filter(Boolean).join(': ')
+          : (note && note.trim()) || (newStatus === 'COMPLETED' ? 'Marked completed by technician.' : '');
+      if (msg) {
+        await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+          method: 'POST',
+          body: {
+            adminName: currentUser?.name || 'Technician',
+            message: msg,
+            status: sqlStatus,
+          },
+        }).catch(() => {});
+      }
+      const updatedJob = await this.getJobById(jobId);
+      return { updatedJob, pausedJob: null };
     }
 
     if (newStatus === 'IN_PROGRESS') {
@@ -486,6 +937,24 @@ export const Workservice = {
     ].filter(Boolean);
 
     const completionNote = noteParts.join(' | ') || 'Work completed.';
+
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/status`, {
+        method: 'PATCH',
+        body: { status: 'Completed' },
+      });
+      await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+        method: 'POST',
+        body: {
+          adminName: currentUser?.name || 'Technician',
+          message: completionNote,
+          status: 'Completed',
+        },
+      }).catch(() => {});
+      return this.getJobById(jobId);
+    }
+
     const afterPhotos = Array.isArray(completionData.afterPhotos)
       ? completionData.afterPhotos
         .filter(p => p?.fileUrl || p?.url)
@@ -505,15 +974,53 @@ export const Workservice = {
 
   async resubmitCompletion(jobId, updatedCompletionData = {}) {
     if (updatedCompletionData.resubmissionNotes) {
-      await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, {
-        text: `Corrections addressed: ${updatedCompletionData.resubmissionNotes}`
-      });
+      if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+        const currentUser = api.getUser();
+        await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+          method: 'POST',
+          body: {
+            adminName: currentUser?.name || 'Technician',
+            message: `Corrections addressed: ${updatedCompletionData.resubmissionNotes}`,
+            status: 'In Progress',
+          },
+        }).catch(() => {});
+      } else {
+        await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, {
+          text: `Corrections addressed: ${updatedCompletionData.resubmissionNotes}`
+        });
+      }
     }
     return this.completeJob(jobId, updatedCompletionData);
   },
 
   async updateComplaint(jobId, { status, note, beforePhotos, afterPhotos } = {}) {
     const currentJob = await this.getJobById(jobId);
+
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      if (status && status !== currentJob.status) {
+        if (status === 'COMPLETED') {
+          return this.completeJob(jobId, {
+            completionNote: (note && note.trim()) || 'Completed by technician.',
+          });
+        }
+        await this.setStatus(jobId, status, { note });
+        return this.getJobById(jobId);
+      }
+      const trimmedNote = (note || '').trim();
+      const lastExistingNote = (currentJob.technicianNote || '').trim();
+      if (trimmedNote && trimmedNote !== lastExistingNote) {
+        await sqlFetch(`/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+          method: 'POST',
+          body: {
+            adminName: currentUser?.name || 'Technician',
+            message: trimmedNote,
+            status: mapPortalStatusToSql(currentJob.status),
+          },
+        });
+      }
+      return this.getJobById(jobId);
+    }
 
     const existingBeforeUrls = new Set((currentJob.beforePhotos || []).map(p => p.fileUrl || p.url));
     const newBeforePhotos = (beforePhotos || []).filter(p => (p.fileUrl || p.url) && !existingBeforeUrls.has(p.fileUrl || p.url));

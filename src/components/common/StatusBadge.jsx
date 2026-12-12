@@ -50,11 +50,18 @@ export default function StatusBadge({ status }) {
       );
 
     case 'VERIFIED':
-    case 'CLOSED':
       return (
         <span className="badge badge-status-verified">
           <ShieldCheck size={12} />
           <span>Verified</span>
+        </span>
+      );
+
+    case 'CLOSED':
+      return (
+        <span className="badge badge-status-verified">
+          <ShieldCheck size={12} />
+          <span>Closed</span>
         </span>
       );
 

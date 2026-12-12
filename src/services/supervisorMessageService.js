@@ -2,7 +2,8 @@
 // Dedicated supervisor messaging endpoint is not yet available in REST APIs.
 // When a jobId is provided, assistance requests can be logged to /api/v1/technician/jobs/:jobId/notes.
 
-import { api } from './apiClient';
+import { api, WEB_API_BASE } from './apiClient';
+import { isSqlMaintenanceId } from './jobService';
 
 const SUPERVISOR_TAG_PREFIX = '[Supervisor Assistance Request';
 
@@ -41,6 +42,21 @@ export const supervisorMessageService = {
   async getMessagesByJobId(jobId) {
     if (!jobId) return [];
 
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      try {
+        const res = await fetch(`${WEB_API_BASE}/api/Maintenance/${encodeURIComponent(jobId)}`);
+        const payload = await res.json().catch(() => ({}));
+        const feedback = Array.isArray(payload?.data?.adminFeedback) ? payload.data.adminFeedback : [];
+        return feedback
+          .filter(f => typeof f?.message === 'string' && f.message.startsWith(SUPERVISOR_TAG_PREFIX))
+          .map(f => parseNoteToThread({ noteId: f.id, text: f.message, createdAt: f.timestamp, createdBy: f.adminName }, payload.data))
+          .filter(Boolean)
+          .reverse();
+      } catch {
+        return [];
+      }
+    }
+
     try {
       const res = await api.get(`/technician/jobs/${encodeURIComponent(jobId)}`);
       const job = res?.data;
@@ -69,6 +85,25 @@ export const supervisorMessageService = {
     }
 
     const text = parts.join(' | ');
+    if (isSqlMaintenanceId(jobId) && WEB_API_BASE) {
+      const currentUser = api.getUser();
+      const res = await fetch(`${WEB_API_BASE}/api/Maintenance/${encodeURIComponent(jobId)}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adminName: currentUser?.name || 'Technician',
+          message: text,
+          status: 'Supervisor Assistance Request',
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || payload?.success === false) {
+        throw new Error(payload?.message || 'Failed to log supervisor assistance request.');
+      }
+      const fb = payload?.data || { id: `fb-${Date.now()}`, timestamp: new Date().toISOString(), adminName: currentUser?.name || 'Technician', message: text };
+      return parseNoteToThread({ noteId: fb.id, text: fb.message || text, createdAt: fb.timestamp, createdBy: fb.adminName }, { publicId: jobId });
+    }
+
     const res = await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/notes`, { text });
 
     if (!res?.success) {

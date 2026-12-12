@@ -14,7 +14,6 @@ import {
   X,
   FileText,
   Check,
-  Layers,
   ZoomIn,
   ChevronLeft,
   ChevronRight,
@@ -23,7 +22,8 @@ import {
   Maximize2,
   Eye,
   KeyRound,
-  CalendarClock
+  CalendarClock,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Workservice } from '../services/Workservice';
@@ -34,9 +34,13 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const [allWorks, setAllWorks] = useState([]);
   const [works, setWorks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'ALL');
+  const initialParamStatus = searchParams.get('status');
+  const [statusFilter, setStatusFilter] = useState(
+    initialParamStatus && initialParamStatus !== 'ALL' ? initialParamStatus : 'ASSIGNED'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [toast, setToast] = useState(null);
 
@@ -67,24 +71,46 @@ export default function Dashboard() {
     }
   };
 
-  const loadRequests = async () => {
+  const loadRequests = async (silent = false) => {
     try {
-      setLoading(true);
-      const data = await Workservice.getAssignedWorks({
-        status: statusFilter !== 'ALL' ? statusFilter : undefined,
-        search: searchQuery
-      });
-      setWorks(data);
+      if (!silent) setLoading(true);
+      const baseList = await Workservice.getAssignedWorks({ search: searchQuery });
+      setAllWorks(baseList);
+      const filtered = statusFilter === 'ALL'
+        ? baseList
+        : baseList.filter((j) => {
+            if (statusFilter === 'PENDING' || statusFilter === 'ASSIGNED') {
+              return j.status === 'ASSIGNED' || j.status === 'PENDING';
+            }
+            if (statusFilter === 'COMPLETED') {
+              return j.status === 'COMPLETED' || j.status === 'VERIFIED';
+            }
+            if (statusFilter === 'CLOSED') {
+              return j.status === 'CLOSED';
+            }
+            return j.status === statusFilter;
+          });
+      setWorks(filtered);
     } catch (err) {
       console.error('Failed to load:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadRequests();
-  }, [statusFilter, searchQuery, user?.role]);
+  }, [statusFilter, searchQuery, user?.role, user?.id, user?.name]);
+
+  useEffect(() => {
+    const handleFocus = () => loadRequests(true);
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(() => loadRequests(true), 15000);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
+  }, [statusFilter, searchQuery, user?.role, user?.id, user?.name]);
 
   // Helper to get image for card
   const getCardImage = (job) => {
@@ -110,11 +136,11 @@ export default function Dashboard() {
   };
 
   // Counts
-  const totalCount = works.length;
-  const assignedCount = works.filter(j => j.status === 'ASSIGNED' || j.status === 'PENDING').length;
-  const inProgressCount = works.filter(j => j.status === 'IN_PROGRESS').length;
-  const onHoldCount = works.filter(j => j.status === 'ON_HOLD').length;
-  const completedCount = works.filter(j => j.status === 'COMPLETED' || j.status === 'VERIFIED').length;
+  const assignedCount = allWorks.filter(j => j.status === 'ASSIGNED' || j.status === 'PENDING').length;
+  const inProgressCount = allWorks.filter(j => j.status === 'IN_PROGRESS').length;
+  const onHoldCount = allWorks.filter(j => j.status === 'ON_HOLD').length;
+  const completedCount = allWorks.filter(j => j.status === 'COMPLETED' || j.status === 'VERIFIED').length;
+  const closedCount = allWorks.filter(j => j.status === 'CLOSED').length;
 
   return (
     <div style={{ maxWidth: '980px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -225,11 +251,11 @@ export default function Dashboard() {
           }}
         >
           {[
-            { key: 'ALL', label: 'All Requests', count: totalCount, icon: Layers },
             { key: 'ASSIGNED', label: 'Pending', count: assignedCount, icon: Clock },
             { key: 'IN_PROGRESS', label: 'In-Progress', count: inProgressCount, icon: PlayCircle },
             { key: 'ON_HOLD', label: 'On Hold', count: onHoldCount, icon: PauseCircle },
-            { key: 'COMPLETED', label: 'Completed', count: completedCount, icon: CheckCircle2 }
+            { key: 'COMPLETED', label: 'Completed', count: completedCount, icon: CheckCircle2 },
+            { key: 'CLOSED', label: 'Closed', count: closedCount, icon: ShieldCheck }
           ].map(tab => {
             const active = statusFilter === tab.key;
             const Icon = tab.icon;
@@ -239,8 +265,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => {
                   setStatusFilter(tab.key);
-                  if (tab.key !== 'ALL') setSearchParams({ status: tab.key });
-                  else setSearchParams({});
+                  setSearchParams({ status: tab.key });
                 }}
                 style={{
                   display: 'inline-flex',
@@ -362,6 +387,7 @@ export default function Dashboard() {
           {works.map((job) => {
             const isInProgress = job.status === 'IN_PROGRESS';
             const isOnHold = job.status === 'ON_HOLD';
+            const isClosed = job.status === 'CLOSED';
             const isCompleted = job.status === 'COMPLETED' || job.status === 'VERIFIED';
             const isAssigned = job.status === 'ASSIGNED' || job.status === 'PENDING';
             const imageUrl = getCardImage(job);
@@ -374,7 +400,7 @@ export default function Dashboard() {
                   backgroundColor: '#FFFFFF',
                   borderRadius: '12px',
                   border: `1.5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : '#BFDBFE')}`,
-                  borderLeft: `5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isCompleted ? '#059669' : '#3B82F6'))}`,
+                  borderLeft: `5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isClosed ? '#475569' : (isCompleted ? '#059669' : '#3B82F6')))}`,
                   padding: '16px 18px',
                   boxShadow: isInProgress ? '0 6px 20px rgba(37, 99, 235, 0.12)' : '0 2px 8px rgba(37, 99, 235, 0.05)',
                   display: 'flex',
@@ -475,6 +501,12 @@ export default function Dashboard() {
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#D1FAE5', padding: '3px 9px', borderRadius: '12px', border: '1px solid #A7F3D0' }}>
                         <CheckCircle2 size={11} strokeWidth={1.5} />
                         <span>Completed</span>
+                      </span>
+                    )}
+                    {isClosed && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#334155', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#F1F5F9', padding: '3px 9px', borderRadius: '12px', border: '1px solid #CBD5E1' }}>
+                        <ShieldCheck size={11} strokeWidth={1.75} />
+                        <span>Closed</span>
                       </span>
                     )}
                   </div>

@@ -20,7 +20,9 @@ import {
   X,
   KeyRound,
   Copy,
-  CalendarClock
+  CalendarClock,
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import { Workservice } from '../services/Workservice';
 import { uploadService } from '../services/uploadService';
@@ -84,6 +86,17 @@ export default function JobDetails() {
 
   // Handle status update from dropdown
   const handleDropdownStatusChange = async (newStatus) => {
+    if (currentStatus === 'CLOSED') {
+      setToast('Only the work giver / requester can close or update a closed request.');
+      setTimeout(() => setToast(null), 3500);
+      return;
+    }
+    if (newStatus === 'CLOSED') {
+      setSelectedDropdownStatus(currentStatus);
+      setToast('Only the requester who gave the work can mark it as Closed.');
+      setTimeout(() => setToast(null), 3500);
+      return;
+    }
     setSelectedDropdownStatus(newStatus);
     if (newStatus === 'ON_HOLD') return;
 
@@ -198,24 +211,6 @@ export default function JobDetails() {
     }
   };
 
-  const getTradePresets = () => {
-    const role = job?.role || user?.role || '';
-    const cat = job?.serviceCategory || '';
-    if (role === 'PLUMBER' || cat === 'Plumbing') {
-      return ['35mm Cartridge', 'Teflon Tape', 'PVC Pipe 1"', 'Rubber Washers', 'Angle Valve 1/2"'];
-    }
-    if (role === 'ELECTRICIAN' || cat === 'Electrical') {
-      return ['16A MCB', '2.5mm Wire', '6A Switch', 'Insulation Tape', 'LED Driver'];
-    }
-    if (role === 'WATER_WORKER' || cat === 'Water Supply') {
-      return ['Pipe Clamp 3"', 'Pressure Gauge', 'Sluice Valve', 'Rubber Gasket'];
-    }
-    if (role === 'ELECTRICITY_WORKER' || cat === 'Electricity') {
-      return ['Busbar Lug', 'Weather Gasket', '63A Contactor', 'Phase Meter'];
-    }
-    return ['Spare Part', 'Replacement Fuse', 'Sealant Tape', 'Mounting Bracket'];
-  };
-
   const handleSaveNotes = async (e) => {
     e.preventDefault();
     try {
@@ -295,6 +290,7 @@ export default function JobDetails() {
 
   const isInProgress = currentStatus === 'IN_PROGRESS';
   const isOnHold = currentStatus === 'ON_HOLD';
+  const isClosed = currentStatus === 'CLOSED';
   const isCompleted = currentStatus === 'COMPLETED' || currentStatus === 'VERIFIED';
   const isAssigned = currentStatus === 'ASSIGNED' || currentStatus === 'PENDING';
   const issuePhoto = beforePhotos[0]?.fileUrl || job.beforePhotos?.[0]?.fileUrl;
@@ -302,8 +298,8 @@ export default function JobDetails() {
   return (
     <div style={{ maxWidth: '780px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
-      {/* TOP BAR: Back & Classified Meta */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+      {/* TOP BAR: Back to Requests */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -327,71 +323,6 @@ export default function JobDetails() {
           <ArrowLeft size={16} strokeWidth={2.5} color="#2563EB" />
           <span>Back to Requests</span>
         </button>
-
-        {/* Chips */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{
-            fontFamily: 'monospace',
-            fontSize: '0.78rem',
-            fontWeight: 800,
-            padding: '3px 8px',
-            borderRadius: '5px',
-            backgroundColor: '#EFF6FF',
-            color: '#2563EB',
-            border: '1px solid #BFDBFE'
-          }}>
-            {job.displayId || job.id}
-          </span>
-
-          {/* Gate Entry OTP Chip */}
-          <span style={{
-            fontFamily: 'monospace',
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            padding: '3px 8px',
-            borderRadius: '5px',
-            backgroundColor: '#EFF6FF',
-            color: '#1D4ED8',
-            border: '1px solid #BFDBFE',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px'
-          }} title="Gate Entry OTP">
-            <KeyRound size={11} strokeWidth={1.5} color="#2563EB" />
-            <span>OTP: {job.gateEntryOtp || '4892'}</span>
-          </span>
-
-          {/* Only Urgent Priority (High, Medium, Low removed) */}
-          {job.priority === 'URGENT' && (
-            <span style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              padding: '3px 8px',
-              borderRadius: '5px',
-              backgroundColor: '#FEE2E2',
-              color: '#DC2626',
-              border: '1px solid #FECACA',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '3px'
-            }}>
-              <AlertTriangle size={10} strokeWidth={1.5} />
-              <span>Urgent</span>
-            </span>
-          )}
-
-          <span style={{
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            padding: '3px 9px',
-            borderRadius: '5px',
-            backgroundColor: isCompleted ? '#D1FAE5' : isInProgress ? '#2563EB' : isOnHold ? '#FEF3C7' : '#EFF6FF',
-            color: isCompleted ? '#059669' : isInProgress ? '#FFFFFF' : isOnHold ? '#B45309' : '#2563EB',
-            border: `1px solid ${isCompleted ? '#A7F3D0' : isInProgress ? '#1D4ED8' : isOnHold ? '#FDE68A' : '#BFDBFE'}`
-          }}>
-            {isAssigned ? 'Pending' : isInProgress ? 'In-Progress' : isOnHold ? 'On Hold' : 'Completed'}
-          </span>
-        </div>
       </div>
 
       {/* TOAST FEEDBACK */}
@@ -607,11 +538,16 @@ export default function JobDetails() {
             </div>
           </div>
 
-          {/* Resident Contact */}
+          {/* Raised By / Requester (Who raised the request to Agency) */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', backgroundColor: '#FFFFFF', borderRadius: '6px', border: '1px solid #DBEAFE' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#0F172A', fontWeight: 600 }}>
-              <User size={14} strokeWidth={1.5} color="#2563EB" />
-              <span>{job.resident?.name}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <User size={14} strokeWidth={1.75} color="#2563EB" />
+              <div>
+                <div style={{ fontSize: '0.64rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Raised By</div>
+                <div style={{ fontSize: '0.82rem', color: '#0F172A', fontWeight: 700 }}>
+                  {job.resident?.name || 'Resident'}
+                </div>
+              </div>
             </div>
             {job.resident?.contactNumber && (
               <a
@@ -663,18 +599,18 @@ export default function JobDetails() {
         <div style={{ position: 'relative', maxWidth: '300px' }}>
           <select
             value={selectedDropdownStatus}
-            disabled={saving}
+            disabled={saving || isClosed}
             onChange={(e) => handleDropdownStatusChange(e.target.value)}
             style={{
               width: '100%',
               padding: '9px 32px 9px 12px',
               borderRadius: '8px',
-              border: `1.5px solid ${isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : (isCompleted ? '#10B981' : '#DBEAFE'))}`,
-              backgroundColor: '#FFFFFF',
+              border: `1.5px solid ${isClosed ? '#64748B' : isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : (isCompleted ? '#10B981' : '#DBEAFE'))}`,
+              backgroundColor: isClosed ? '#F8FAFC' : '#FFFFFF',
               color: '#0F172A',
               fontSize: '0.84rem',
               fontWeight: 700,
-              cursor: saving ? 'wait' : 'pointer',
+              cursor: isClosed ? 'not-allowed' : (saving ? 'wait' : 'pointer'),
               outline: 'none',
               appearance: 'none',
               WebkitAppearance: 'none'
@@ -684,6 +620,9 @@ export default function JobDetails() {
             <option value="IN_PROGRESS">In-Progress</option>
             <option value="ON_HOLD">On Hold</option>
             <option value="COMPLETED">Completed</option>
+            {isClosed && (
+              <option value="CLOSED">Closed</option>
+            )}
           </select>
 
           {/* Custom Dropdown Arrow */}
@@ -693,13 +632,32 @@ export default function JobDetails() {
             top: '50%',
             transform: 'translateY(-50%)',
             pointerEvents: 'none',
-            color: '#2563EB',
+            color: isClosed ? '#64748B' : '#2563EB',
             display: 'flex',
             alignItems: 'center'
           }}>
-            <ChevronDown size={18} strokeWidth={2.5} color="#2563EB" />
+            {isClosed ? <Lock size={15} strokeWidth={2.2} color="#64748B" /> : <ChevronDown size={18} strokeWidth={2.5} color="#2563EB" />}
           </div>
         </div>
+
+        {isClosed && (
+          <div style={{
+            marginTop: '10px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '7px 12px',
+            borderRadius: '6px',
+            backgroundColor: '#F1F5F9',
+            border: '1px solid #CBD5E1',
+            color: '#334155',
+            fontSize: '0.76rem',
+            fontWeight: 600
+          }}>
+            <ShieldCheck size={14} strokeWidth={2} color="#475569" />
+            <span>Closed by Requester ({job.resident?.name || 'Work Giver'}). Only the requester who gave the work can close a completed request.</span>
+          </div>
+        )}
 
         {selectedDropdownStatus === 'ON_HOLD' && (
           <div style={{
@@ -817,6 +775,7 @@ export default function JobDetails() {
         </div>
 
         {/* Input Form Row */}
+        {!isClosed && (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             type="text"
@@ -884,54 +843,10 @@ export default function JobDetails() {
             <span>Add Item</span>
           </button>
         </div>
-
-        {/* Quick-tap Presets */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: 600 }}>Quick Add:</span>
-          {getTradePresets().map(preset => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => handleAddItem(preset)}
-              style={{
-                padding: '3px 8px',
-                borderRadius: '5px',
-                border: '1px solid #DBEAFE',
-                backgroundColor: '#F8FAFC',
-                color: '#2563EB',
-                fontSize: '0.7rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#EFF6FF';
-                e.currentTarget.style.borderColor = '#2563EB';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#F8FAFC';
-                e.currentTarget.style.borderColor = '#DBEAFE';
-              }}
-            >
-              + {preset}
-            </button>
-          ))}
-        </div>
+        )}
 
         {/* List of Needed Items */}
-        {neededItems.length === 0 ? (
-          <div style={{
-            padding: '12px',
-            textAlign: 'center',
-            backgroundColor: '#F8FAFC',
-            borderRadius: '6px',
-            border: '1px dashed #BFDBFE',
-            fontSize: '0.76rem',
-            color: '#64748B'
-          }}>
-            No items required yet. Type an item name above or tap a quick preset.
-          </div>
-        ) : (
+        {neededItems.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {neededItems.map((item) => {
               const isReceived = item.status === 'RECEIVED';
@@ -1166,6 +1081,7 @@ export default function JobDetails() {
         </div>
 
         {/* Save Trigger */}
+        {!isClosed && (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="submit"
@@ -1189,6 +1105,7 @@ export default function JobDetails() {
             <span>{uploadingPhotos ? 'Adding photos...' : 'Update'}</span>
           </button>
         </div>
+        )}
       </form>
 
       {/* FULLSIZE HIGH-RES IMAGE MODAL LIGHTBOX */}
