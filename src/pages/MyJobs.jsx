@@ -85,7 +85,7 @@ export default function MyWorks() {
 
       {/* Content Rendering */}
       {loading ? (
-        <LoadingState message="Synchronizing assigned Works..." />
+        <LoadingState variant={viewMode === 'table' ? 'table' : 'cards'} count={6} rows={6} columns={6} />
       ) : error ? (
         <ErrorState message={error} onRetry={fetchWorks} />
       ) : Works.length === 0 ? (

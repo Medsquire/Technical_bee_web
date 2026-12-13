@@ -81,7 +81,7 @@ export default function JobHistory() {
       </div>
 
       {loading ? (
-        <LoadingState message="Retrieving archived service records..." />
+        <LoadingState variant="table" rows={6} columns={6} />
       ) : historyWorks.length === 0 ? (
         <EmptyState
           icon={History}

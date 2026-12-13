@@ -385,7 +385,7 @@ export default function Dashboard() {
 
       {/* CLASSIFIED SERVICE REQUEST CARDS (Clean view: No status buttons on card!) */}
       {loading ? (
-        <LoadingState message="Loading..." />
+        <LoadingState variant="cards" count={4} />
       ) : works.length === 0 ? (
         <div style={{
           padding: '40px 20px',
