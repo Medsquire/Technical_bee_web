@@ -15,6 +15,8 @@ export function isSqlMaintenanceId(jobId) {
   return /^\d+$/.test(s) || /^maint-/i.test(s) || /^MNT-/i.test(s);
 }
 
+const inFlightSqlGets = new Map();
+
 async function sqlFetch(path, options = {}) {
   if (!WEB_API_BASE) {
     throw new Error('Web API URL is not configured.');
@@ -30,6 +32,12 @@ async function sqlFetch(path, options = {}) {
     ...(options.headers || {}),
   };
   const method = (options.method || 'GET').toUpperCase();
+  const url = `${WEB_API_BASE}${path}`;
+  const dedupeKey = method === 'GET' ? `${url}::${token || 'anon'}` : '';
+  if (dedupeKey && inFlightSqlGets.has(dedupeKey)) {
+    return inFlightSqlGets.get(dedupeKey);
+  }
+
   const config = {
     method,
     headers,
@@ -37,18 +45,27 @@ async function sqlFetch(path, options = {}) {
       ? { body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body) }
       : {}),
   };
-  const res = await fetch(`${WEB_API_BASE}${path}`, config);
-  const rawText = await res.text();
-  let data = {};
-  try {
-    data = rawText ? JSON.parse(rawText) : {};
-  } catch {
-    data = { message: rawText };
+
+  const exec = (async () => {
+    const res = await fetch(url, config);
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = { message: rawText };
+    }
+    if (!res.ok || data?.success === false) {
+      throw new Error(data?.message || data?.error || `Web API error ${res.status}`);
+    }
+    return data?.data ?? data;
+  })();
+
+  if (dedupeKey) {
+    inFlightSqlGets.set(dedupeKey, exec);
+    exec.finally(() => inFlightSqlGets.delete(dedupeKey));
   }
-  if (!res.ok || data?.success === false) {
-    throw new Error(data?.message || data?.error || `Web API error ${res.status}`);
-  }
-  return data?.data ?? data;
+  return exec;
 }
 
 async function safeFetchRestJobs() {

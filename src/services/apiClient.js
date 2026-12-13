@@ -26,6 +26,7 @@ class ApiClient {
     this.healthURL = REST_API_BASE ? `${REST_API_BASE}/health/ready` : '/health/ready';
     this.backendAvailable = null; // null: unknown, true: online, false: offline
     this._refreshPromise = null;
+    this._inFlightGets = new Map();
   }
 
   getToken() {
@@ -197,6 +198,12 @@ class ApiClient {
       config.body = JSON.stringify(options.body);
     }
 
+    const dedupeKey = method === 'GET' && !_retry ? `${url}::${token || 'anon'}` : '';
+    if (dedupeKey && this._inFlightGets.has(dedupeKey)) {
+      return this._inFlightGets.get(dedupeKey);
+    }
+
+    const exec = (async () => {
     try {
       const response = await fetch(url, config);
 
@@ -249,6 +256,13 @@ class ApiClient {
       }
       throw error;
     }
+    })();
+
+    if (dedupeKey) {
+      this._inFlightGets.set(dedupeKey, exec);
+      exec.finally(() => this._inFlightGets.delete(dedupeKey));
+    }
+    return exec;
   }
 
   get(endpoint, params = {}) {

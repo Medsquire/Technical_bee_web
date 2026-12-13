@@ -71,46 +71,63 @@ export default function Dashboard() {
     }
   };
 
+  const loadInFlightRef = useRef(false);
+  const statusFilterRef = useRef(statusFilter);
+  statusFilterRef.current = statusFilter;
+
+  const applyStatusFilter = (baseList, activeStatus) => {
+    if (activeStatus === 'ALL') return baseList;
+    return baseList.filter((j) => {
+      if (activeStatus === 'PENDING' || activeStatus === 'ASSIGNED') {
+        return j.status === 'ASSIGNED' || j.status === 'PENDING';
+      }
+      if (activeStatus === 'COMPLETED') {
+        return j.status === 'COMPLETED' || j.status === 'VERIFIED';
+      }
+      if (activeStatus === 'CLOSED') {
+        return j.status === 'CLOSED';
+      }
+      return j.status === activeStatus;
+    });
+  };
+
   const loadRequests = async (silent = false) => {
+    if (silent && loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     try {
       if (!silent) setLoading(true);
       const baseList = await Workservice.getAssignedWorks({ search: searchQuery });
       setAllWorks(baseList);
-      const filtered = statusFilter === 'ALL'
-        ? baseList
-        : baseList.filter((j) => {
-            if (statusFilter === 'PENDING' || statusFilter === 'ASSIGNED') {
-              return j.status === 'ASSIGNED' || j.status === 'PENDING';
-            }
-            if (statusFilter === 'COMPLETED') {
-              return j.status === 'COMPLETED' || j.status === 'VERIFIED';
-            }
-            if (statusFilter === 'CLOSED') {
-              return j.status === 'CLOSED';
-            }
-            return j.status === statusFilter;
-          });
-      setWorks(filtered);
+      setWorks(applyStatusFilter(baseList, statusFilterRef.current));
     } catch (err) {
       console.error('Failed to load:', err);
     } finally {
+      loadInFlightRef.current = false;
       if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
+    setWorks(applyStatusFilter(allWorks, statusFilter));
+  }, [allWorks, statusFilter]);
+
+  useEffect(() => {
     loadRequests();
-  }, [statusFilter, searchQuery, user?.role, user?.id, user?.name]);
+  }, [searchQuery, user?.role, user?.id, user?.name]);
 
   useEffect(() => {
     const handleFocus = () => loadRequests(true);
     window.addEventListener('focus', handleFocus);
-    const interval = setInterval(() => loadRequests(true), 15000);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadRequests(true);
+      }
+    }, 15000);
     return () => {
       window.removeEventListener('focus', handleFocus);
       clearInterval(interval);
     };
-  }, [statusFilter, searchQuery, user?.role, user?.id, user?.name]);
+  }, [searchQuery, user?.role, user?.id, user?.name]);
 
   // Helper to get image for card
   const getCardImage = (job) => {
