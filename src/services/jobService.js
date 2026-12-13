@@ -3,6 +3,12 @@
 
 import { api, WEB_API_BASE, REST_API_BASE } from './apiClient';
 import { resolveUploadUrl } from './uploadService';
+import {
+  parseOrderId,
+  buildCaseOrderId,
+  buildWorkOrderId,
+  buildServiceOrderId,
+} from '../utils/orderId';
 
 export function isSqlMaintenanceId(jobId) {
   const s = String(jobId || '').trim();
@@ -13,7 +19,11 @@ async function sqlFetch(path, options = {}) {
   if (!WEB_API_BASE) {
     throw new Error('Web API URL is not configured.');
   }
-  const token = api.getToken();
+  let token = api.getToken();
+  if (token && api.isTokenExpiringSoon?.(token) && api.getRefreshToken()) {
+    const refreshed = await api.refreshAccessToken();
+    if (refreshed) token = api.getToken();
+  }
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -43,17 +53,8 @@ async function sqlFetch(path, options = {}) {
 
 async function safeFetchRestJobs() {
   try {
-    const token = api.getToken();
-    const base = REST_API_BASE ? `${REST_API_BASE}/api/v1` : '/api/v1';
-    const res = await fetch(`${base}/technician/jobs?page=1&limit=50`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
-    if (!res.ok) return [];
-    const payload = await res.json().catch(() => ({}));
+    if (!api.getToken()) return [];
+    const payload = await api.get('/technician/jobs', { page: 1, limit: 50 });
     const rawList = Array.isArray(payload?.data)
       ? payload.data
       : (payload?.data?.jobs || payload?.data?.items || []);
@@ -227,8 +228,6 @@ export function normalizeSqlMaintenanceTicket(raw, currentUser = null) {
         }
       : null;
 
-  const paddedNum = /^\d+$/.test(id) ? id.padStart(3, '0') : id;
-  const serviceOrderId = `SO-${paddedNum}-01`;
   const whenToGo = raw.scheduledDate
     ? (raw.scheduledTime ? `${raw.scheduledDate} · ${raw.scheduledTime}` : raw.scheduledDate)
     : 'Schedule TBD';
@@ -243,15 +242,33 @@ export function normalizeSqlMaintenanceTicket(raw, currentUser = null) {
       ? rawReported
       : (isCommonArea ? 'RWA Management' : 'Resident');
 
+  const personnel = Array.isArray(raw.assignedPersonnel) ? raw.assignedPersonnel.filter(Boolean) : [];
+  const cleanUserName = String(user?.name || '').trim().toLowerCase();
+  const matchedIdx = cleanUserName
+    ? personnel.findIndex((p) => String(p || '').trim().toLowerCase() === cleanUserName)
+    : -1;
+  const techSlotIdx = matchedIdx >= 0 ? matchedIdx : 0;
+  const raisedBy = rawReported && /rwa/i.test(rawReported) ? 'RWA' : (isCommonArea ? 'RWA' : 'Residence');
+  const idOpts = {
+    serialSource: id || ticketNo,
+    raisedBy,
+    isCommonArea,
+    apartment: raw.apartmentName || '',
+    createdAt: raw.createdAt || raw.reportedDate || '',
+  };
+  const caseOrderId = buildCaseOrderId(raw.ticketNumber || id, idOpts);
+  const workOrderId = buildWorkOrderId(caseOrderId, 0, 1, idOpts);
+  const serviceOrderId = buildServiceOrderId(workOrderId, techSlotIdx, 0, 1, idOpts);
+
   return {
     ...raw,
     _source: 'sql_maintenance',
     id,
-    displayId: `WO-${ticketNo}`,
+    displayId: serviceOrderId,
     serviceOrderId,
-    workOrderId: `WO-${ticketNo}`,
+    workOrderId,
     serviceRequestId: id,
-    complaintId: ticketNo,
+    complaintId: caseOrderId,
     complaintTitle: raw.title || raw.category || `Maintenance Request #${id}`,
     originalDescription: raw.description || '',
     instructions: raw.description || '',
@@ -281,8 +298,8 @@ export function normalizeSqlMaintenanceTicket(raw, currentUser = null) {
     supervisor: {
       name: raw.assignedAgencyName || 'Operations Supervisor',
     },
-    reportedAt: raw.reportedDate || new Date().toISOString(),
-    assignedAt: raw.reportedDate || raw.scheduledDate || new Date().toISOString(),
+    reportedAt: raw.createdAt || raw.reportedDate || new Date().toISOString(),
+    assignedAt: raw.createdAt || raw.reportedDate || raw.scheduledDate || new Date().toISOString(),
     deadline: raw.scheduledDate || raw.reportedDate || new Date().toISOString(),
     whenToGo,
     gatePassId: null,
@@ -363,16 +380,37 @@ export function normalizeJob(raw) {
       : (raw.serviceRequest && typeof raw.serviceRequest === 'object' ? raw.serviceRequest : null);
 
   const id = raw.publicId || raw.id || raw._id || '';
-  const displayId = raw.serviceOrderId || raw.publicId || raw.displayId || id;
-  const workOrderId = typeof raw.workOrderId === 'string'
-    ? raw.workOrderId
-    : (workOrder?.publicId || workOrder?.id || workOrder?._id || '');
   const serviceRequestId = typeof raw.serviceRequestId === 'string'
     ? raw.serviceRequestId
     : (serviceRequest?.publicId || serviceRequest?.id || serviceRequest?._id || '');
 
   const propSrc = raw.property || serviceRequest?.property || serviceRequest?.location || workOrder?.property || raw.location || {};
   const apartmentName = propSrc.apartmentName || propSrc.name || propSrc.propertyName || serviceRequest?.apartmentName || raw.apartmentName || 'Assigned Property';
+  const sourceApp = String(serviceRequest?.source?.application || '').toUpperCase();
+  const rawScope = propSrc.complaintScope || serviceRequest?.property?.complaintScope || '';
+  const isCommon =
+    String(rawScope).toLowerCase().includes('common') ||
+    apartmentName === 'Common Area' ||
+    apartmentName === 'Outside Area';
+  const raisedBy = serviceRequest?.metadata?.raisedBy || (sourceApp === 'RWA' ? 'RWA' : 'Residence');
+  const idOpts = {
+    serialSource: serviceRequest?.caseOrderId || serviceRequest?.publicId || workOrder?.publicId || id,
+    raisedBy,
+    sourceApp,
+    isCommonArea: isCommon,
+    complaintScope: rawScope,
+    apartment: apartmentName,
+    createdAt: raw.createdAt || serviceRequest?.createdAt || '',
+  };
+  const rawCaseId = serviceRequest?.caseOrderId || workOrder?.caseOrderId || serviceRequest?.source?.sourceRequestId || serviceRequest?.publicId || '';
+  const normalizedComplaintId = parseOrderId(rawCaseId)?.type === 'CO' ? rawCaseId : buildCaseOrderId(rawCaseId || id, idOpts);
+  const rawWoId = typeof raw.workOrderId === 'string'
+    ? raw.workOrderId
+    : (workOrder?.publicId || workOrder?.id || workOrder?._id || '');
+  const workOrderId = parseOrderId(rawWoId)?.type === 'WO' ? rawWoId : buildWorkOrderId(normalizedComplaintId, 0, 1, idOpts);
+  const rawSoId = raw.serviceOrderId || raw.publicId || raw.displayId || id;
+  const serviceOrderId = parseOrderId(rawSoId)?.type === 'SO' ? rawSoId : buildServiceOrderId(workOrderId, 0, 0, 1, idOpts);
+  const displayId = serviceOrderId || raw.publicId || raw.displayId || id;
   const tower = propSrc.tower || propSrc.block || propSrc.placeName || '';
   const flatOrUnit = propSrc.unit || (propSrc.flatNumber ? `Flat ${propSrc.flatNumber}` : '') || propSrc.placeName || propSrc.floor || '';
   const unitDisplay = [tower && !flatOrUnit.includes(tower) ? tower : '', flatOrUnit].filter(Boolean).join(' · ') || 'Location TBD';
@@ -526,10 +564,10 @@ export function normalizeJob(raw) {
     ...raw,
     id,
     displayId,
-    serviceOrderId: raw.serviceOrderId || '',
+    serviceOrderId,
     workOrderId,
     serviceRequestId,
-    complaintId: serviceRequest?.source?.sourceRequestId || serviceRequest?.publicId || workOrder?.publicId || raw.serviceOrderId || id,
+    complaintId: normalizedComplaintId,
     complaintTitle: raw.title || serviceRequest?.title || workOrder?.title || raw.instructions || `Service Assignment ${displayId}`,
     originalDescription: raw.description || serviceRequest?.description || workOrder?.description || raw.instructions || '',
     instructions: raw.instructions || workOrder?.instructions || '',
@@ -589,6 +627,29 @@ async function attachUploadedPhotos(jobId, photos = [], stage = 'PROGRESS') {
   }
 }
 
+function getPortalStatusRank(status = '') {
+  const s = String(status || '').toUpperCase();
+  if (s === 'CLOSED') return 5;
+  if (s === 'VERIFIED' || s === 'COMPLETED') return 4;
+  if (s === 'IN_PROGRESS') return 3;
+  if (s === 'ON_HOLD') return 2;
+  return 1;
+}
+
+async function syncSqlStatusToRest({ ticketId, ticketNumber, status, note }) {
+  if (!REST_API_BASE || !api.getToken()) return;
+  try {
+    await api.post('/technician/sync-ticket', {
+      caseOrderId: ticketNumber || (/^MNT-/i.test(String(ticketId || '')) ? String(ticketId) : ''),
+      ticketNumber: ticketNumber || '',
+      status,
+      note: note || '',
+    });
+  } catch {
+    // Non-blocking best-effort cross-database sync
+  }
+}
+
 export const Workservice = {
   async getAssignedWorks(filters = {}) {
     const currentUser = api.getUser();
@@ -611,14 +672,27 @@ export const Workservice = {
       safeFetchRestJobs(),
     ]);
 
-    const seenKeys = new Set();
-    let jobs = [];
+    const mergedByKey = new Map();
     [...sqlTickets, ...restJobs].forEach((job) => {
       const dedupeKey = String(job.complaintId || job.id || '').toLowerCase();
-      if (dedupeKey && seenKeys.has(dedupeKey)) return;
-      if (dedupeKey) seenKeys.add(dedupeKey);
-      jobs.push(job);
+      if (!dedupeKey) return;
+      const existing = mergedByKey.get(dedupeKey);
+      if (!existing) {
+        mergedByKey.set(dedupeKey, job);
+      } else {
+        const preferNew = getPortalStatusRank(job.status) > getPortalStatusRank(existing.status);
+        const primary = preferNew ? job : existing;
+        const secondary = preferNew ? existing : job;
+        mergedByKey.set(dedupeKey, {
+          ...primary,
+          gateEntryOtp: primary.gateEntryOtp || secondary.gateEntryOtp,
+          workOrderId: primary.workOrderId || secondary.workOrderId,
+          beforePhotos: primary.beforePhotos?.length ? primary.beforePhotos : secondary.beforePhotos,
+          afterPhotos: primary.afterPhotos?.length ? primary.afterPhotos : secondary.afterPhotos,
+        });
+      }
     });
+    let jobs = Array.from(mergedByKey.values());
 
     if (filters.search) {
       const q = filters.search.toLowerCase().trim();
@@ -709,7 +783,9 @@ export const Workservice = {
           status: 'In Progress',
         },
       }).catch(() => {});
-      return this.getJobById(jobId);
+      const updatedSqlJob = await this.getJobById(jobId);
+      await syncSqlStatusToRest({ ticketId: jobId, ticketNumber: updatedSqlJob?.complaintId, status: 'IN_PROGRESS', note: noteParts.join(' | ') });
+      return updatedSqlJob;
     }
 
     const checkInBody = {};
@@ -797,7 +873,9 @@ export const Workservice = {
           status: 'On Hold',
         },
       }).catch(() => {});
-      return this.getJobById(jobId);
+      const updatedSqlJob = await this.getJobById(jobId);
+      await syncSqlStatusToRest({ ticketId: jobId, ticketNumber: updatedSqlJob?.complaintId, status: 'ON_HOLD', note: holdSummary });
+      return updatedSqlJob;
     }
 
     await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/hold`, {
@@ -830,7 +908,9 @@ export const Workservice = {
           },
         }).catch(() => {});
       }
-      return this.getJobById(jobId);
+      const updatedSqlJob = await this.getJobById(jobId);
+      await syncSqlStatusToRest({ ticketId: jobId, ticketNumber: updatedSqlJob?.complaintId, status: 'IN_PROGRESS', note });
+      return updatedSqlJob;
     }
 
     await api.post(`/technician/jobs/${encodeURIComponent(jobId)}/resume`, {});
@@ -882,6 +962,7 @@ export const Workservice = {
         }).catch(() => {});
       }
       const updatedJob = await this.getJobById(jobId);
+      await syncSqlStatusToRest({ ticketId: jobId, ticketNumber: updatedJob?.complaintId, status: newStatus, note: msg });
       return { updatedJob, pausedJob: null };
     }
 
@@ -952,7 +1033,9 @@ export const Workservice = {
           status: 'Completed',
         },
       }).catch(() => {});
-      return this.getJobById(jobId);
+      const updatedSqlJob = await this.getJobById(jobId);
+      await syncSqlStatusToRest({ ticketId: jobId, ticketNumber: updatedSqlJob?.complaintId, status: 'COMPLETED', note: completionNote });
+      return updatedSqlJob;
     }
 
     const afterPhotos = Array.isArray(completionData.afterPhotos)

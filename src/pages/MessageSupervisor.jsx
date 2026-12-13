@@ -16,6 +16,7 @@ import { supervisorMessageService } from '../services/supervisorMessageService';
 import { useAuth } from '../context/AuthContext';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function MessageSupervisor() {
   const { id } = useParams();
@@ -239,7 +240,7 @@ export default function MessageSupervisor() {
 
         <form onSubmit={handleSendMessage}>
           <div className="form-group">
-            <label htmlFor="sup-reason">Assistance Request Reason *</label>
+            <label htmlFor="sup-reason">Assistance Request Reason <RequiredStar value={reason} /></label>
             <select
               id="sup-reason"
               value={reason}
@@ -253,7 +254,7 @@ export default function MessageSupervisor() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="sup-msg">Detailed Message for Supervisor *</label>
+            <label htmlFor="sup-msg">Detailed Message for Supervisor <RequiredStar value={message} /></label>
             <textarea
               id="sup-msg"
               rows={4}

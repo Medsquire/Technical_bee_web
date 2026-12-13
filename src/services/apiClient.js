@@ -95,6 +95,22 @@ class ApiClient {
     }
   }
 
+  isTokenExpiringSoon(token, bufferSeconds = 60) {
+    if (!token || typeof token !== 'string') return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      if (!payload || typeof payload.exp !== 'number') return false;
+      const nowSec = Math.floor(Date.now() / 1000);
+      return payload.exp <= nowSec + bufferSeconds;
+    } catch {
+      return false;
+    }
+  }
+
   async refreshAccessToken() {
     if (this._refreshPromise) {
       return this._refreshPromise;
@@ -143,7 +159,20 @@ class ApiClient {
 
   async request(endpoint, options = {}, _retry = false) {
     const url = endpoint.startsWith('http') ? endpoint : `${this.baseURL}${endpoint}`;
-    const token = this.getToken();
+    const lowerEndpoint = endpoint.toLowerCase();
+    const isAuthPublicEndpoint =
+      lowerEndpoint.includes('/auth/login') ||
+      lowerEndpoint.includes('/auth/otp-login') ||
+      lowerEndpoint.includes('/auth/refresh');
+
+    let token = this.getToken();
+    if (!_retry && !isAuthPublicEndpoint && token && this.isTokenExpiringSoon(token) && this.getRefreshToken()) {
+      const refreshed = await this.refreshAccessToken();
+      if (refreshed) {
+        token = this.getToken();
+      }
+    }
+
     const isFormData = options.body instanceof FormData;
 
     const headers = {
@@ -172,8 +201,6 @@ class ApiClient {
       const response = await fetch(url, config);
 
       if (response.status === 401) {
-        const lowerEndpoint = endpoint.toLowerCase();
-        const isAuthPublicEndpoint = lowerEndpoint.includes('/auth/login') || lowerEndpoint.includes('/auth/refresh');
         if (!_retry && !isAuthPublicEndpoint) {
           const refreshed = await this.refreshAccessToken();
           if (refreshed) {

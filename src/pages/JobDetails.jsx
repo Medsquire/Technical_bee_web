@@ -28,6 +28,7 @@ import { Workservice } from '../services/Workservice';
 import { uploadService } from '../services/uploadService';
 import { useAuth } from '../context/AuthContext';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function JobDetails() {
   const { id } = useParams();
@@ -640,6 +641,25 @@ export default function JobDetails() {
           </div>
         </div>
 
+        {isCompleted && (
+          <div style={{
+            marginTop: '10px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '7px 12px',
+            borderRadius: '6px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #A7F3D0',
+            color: '#065F46',
+            fontSize: '0.76rem',
+            fontWeight: 600
+          }}>
+            <Check size={14} strokeWidth={2.2} color="#059669" />
+            <span>Work marked Completed — awaiting confirmation and closure from {job.resident?.name || 'the requester (RWA / Resident)'}.</span>
+          </div>
+        )}
+
         {isClosed && (
           <div style={{
             marginTop: '10px',
@@ -655,7 +675,7 @@ export default function JobDetails() {
             fontWeight: 600
           }}>
             <ShieldCheck size={14} strokeWidth={2} color="#475569" />
-            <span>Closed by Requester ({job.resident?.name || 'Work Giver'}). Only the requester who gave the work can close a completed request.</span>
+            <span>Closed by Requester ({job.resident?.name || 'Work Giver'}). Work is confirmed totally done.</span>
           </div>
         )}
 
@@ -674,7 +694,7 @@ export default function JobDetails() {
               Tell us why this request needs to be placed on hold
             </div>
             <div>
-              <label htmlFor="hold-reason">Primary reason *</label>
+              <label htmlFor="hold-reason">Primary reason <RequiredStar value={holdReason} /></label>
               <select
                 id="hold-reason"
                 value={holdReason}
@@ -700,7 +720,7 @@ export default function JobDetails() {
               </select>
             </div>
             <div>
-              <label htmlFor="hold-explanation">Detailed explanation *</label>
+              <label htmlFor="hold-explanation">Detailed explanation <RequiredStar value={holdExplanation} /></label>
               <textarea
                 id="hold-explanation"
                 rows={3}
@@ -972,6 +992,7 @@ export default function JobDetails() {
           rows={2}
           placeholder="Brief repair note..."
           value={note}
+          disabled={isClosed}
           onChange={(e) => setNote(e.target.value)}
           style={{
             width: '100%',
@@ -980,11 +1001,12 @@ export default function JobDetails() {
             borderRadius: '6px',
             border: '1px solid #DBEAFE',
             fontSize: '0.8rem',
-            backgroundColor: '#F8FAFC',
+            backgroundColor: isClosed ? '#F1F5F9' : '#F8FAFC',
             color: '#0F172A',
             outline: 'none',
             fontFamily: 'inherit',
-            resize: 'none'
+            resize: 'none',
+            cursor: isClosed ? 'not-allowed' : 'text'
           }}
         />
 

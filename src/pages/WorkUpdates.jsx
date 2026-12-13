@@ -4,6 +4,7 @@ import { PlusCircle, ArrowLeft, Clock, Wrench, AlertCircle, CheckCircle2 } from 
 import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function WorkUpdates() {
   const { id } = useParams();
@@ -149,7 +150,7 @@ export default function WorkUpdates() {
         <form onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="stage">Current Work Stage *</label>
+              <label htmlFor="stage">Current Work Stage <RequiredStar value={stage} /></label>
               <select
                 id="stage"
                 value={stage}
@@ -176,7 +177,7 @@ export default function WorkUpdates() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="desc">Summary Description of Progress *</label>
+            <label htmlFor="desc">Summary Description of Progress <RequiredStar value={description} /></label>
             <input
               id="desc"
               type="text"

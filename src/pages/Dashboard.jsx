@@ -417,7 +417,7 @@ export default function Dashboard() {
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.borderColor = isInProgress ? '#2563EB' : (isOnHold ? '#F59E0B' : '#BFDBFE');
-                  e.currentTarget.style.borderLeftColor = isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isCompleted ? '#059669' : '#3B82F6'));
+                  e.currentTarget.style.borderLeftColor = isInProgress ? '#2563EB' : (isOnHold ? '#D97706' : (isClosed ? '#475569' : (isCompleted ? '#059669' : '#3B82F6')));
                   e.currentTarget.style.boxShadow = isInProgress ? '0 6px 20px rgba(37, 99, 235, 0.12)' : '0 2px 8px rgba(37, 99, 235, 0.05)';
                   e.currentTarget.style.transform = 'translateY(0)';
                 }}
@@ -633,9 +633,21 @@ export default function Dashboard() {
                   gap: '8px',
                   flexWrap: 'wrap'
                 }}>
-                  <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>
-                    Official Docket #{job.displayId || job.id}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>
+                      Official Docket #{job.displayId || job.id}
+                    </span>
+                    {isCompleted && (
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#047857', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', padding: '2px 7px', borderRadius: '6px' }}>
+                        Awaiting Requester Closure
+                      </span>
+                    )}
+                    {isClosed && (
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#334155', backgroundColor: '#F1F5F9', border: '1px solid #CBD5E1', padding: '2px 7px', borderRadius: '6px' }}>
+                        Verified &amp; Closed by Requester
+                      </span>
+                    )}
+                  </div>
 
                   <button
                     type="button"

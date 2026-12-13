@@ -4,6 +4,7 @@ import { PauseCircle, ArrowLeft, AlertTriangle, AlertCircle, MessageSquare } fro
 import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function PutOnHold() {
   const { id } = useParams();
@@ -131,7 +132,7 @@ export default function PutOnHold() {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="reason">Primary Reason for Hold *</label>
+            <label htmlFor="reason">Primary Reason for Hold <RequiredStar value={reason} /></label>
             <select
               id="reason"
               value={reason}
@@ -145,7 +146,7 @@ export default function PutOnHold() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="explanation">Detailed Explanation of the Issue *</label>
+            <label htmlFor="explanation">Detailed Explanation of the Issue <RequiredStar value={explanation} /></label>
             <textarea
               id="explanation"
               rows={4}

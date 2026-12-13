@@ -14,6 +14,7 @@ import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function CompleteJob() {
   const { id } = useParams();
@@ -204,7 +205,7 @@ export default function CompleteJob() {
         <form onSubmit={handleValidateAndPrompt}>
           {isRework && (
             <div className="form-group">
-              <label htmlFor="resub-notes">Notes on Corrections Addressed *</label>
+              <label htmlFor="resub-notes">Notes on Corrections Addressed <RequiredStar value={resubmissionNotes} /></label>
               <textarea
                 id="resub-notes"
                 rows={2}
@@ -217,7 +218,7 @@ export default function CompleteJob() {
           )}
 
           <div className="form-group">
-            <label htmlFor="cause">Final Confirmed Technical Cause *</label>
+            <label htmlFor="cause">Final Confirmed Technical Cause <RequiredStar value={confirmedCause} /></label>
             <input
               id="cause"
               type="text"
@@ -229,7 +230,7 @@ export default function CompleteJob() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="desc">Work Completed Summary *</label>
+            <label htmlFor="desc">Work Completed Summary <RequiredStar value={description} /></label>
             <input
               id="desc"
               type="text"
@@ -241,7 +242,7 @@ export default function CompleteJob() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="repaired">Detailed Repair & Service Performed *</label>
+            <label htmlFor="repaired">Detailed Repair & Service Performed <RequiredStar value={repairPerformed} /></label>
             <textarea
               id="repaired"
               rows={4}
@@ -339,7 +340,7 @@ export default function CompleteJob() {
                     AFTER
                   </span>
                   <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: 'var(--color-success-text)' }}>
-                    Resolved Work Photo Proof *
+                    Resolved Work Photo Proof <RequiredStar value={afterPhotos} />
                   </span>
                 </div>
                 <PhotoUploader

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { uploadService } from '../../services/uploadService';
+import RequiredStar from '../common/RequiredStar';
 
 export default function PhotoUploader({ 
   photos = [], 
@@ -41,9 +42,16 @@ export default function PhotoUploader({
     onPhotosChange(updated);
   };
 
+  const trimmedLabel = String(label || '').trim();
+  const hasRequiredStar = trimmedLabel.endsWith('*');
+  const displayLabel = hasRequiredStar ? trimmedLabel.slice(0, -1).trimEnd() : label;
+
   return (
     <div className="form-group">
-      <label>{label} (Max {maxPhotos})</label>
+      <label>
+        {displayLabel}
+        {hasRequiredStar && <RequiredStar value={photos} />} (Max {maxPhotos})
+      </label>
 
       {error && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-error)', fontSize: 'var(--font-size-xs)', marginBottom: '8px' }}>

@@ -4,6 +4,7 @@ import { Play, ArrowLeft, ArrowRight, AlertCircle, Wrench, CheckCircle2 } from '
 import { Workservice } from '../services/Workservice';
 import PhotoUploader from '../components/forms/PhotoUploader';
 import LoadingState from '../components/common/LoadingState';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function StartWork() {
   const { id } = useParams();
@@ -149,7 +150,7 @@ export default function StartWork() {
 
         <form onSubmit={(e) => handleSubmit(e, 'details')}>
           <div className="form-group">
-            <label htmlFor="diag">Technician Preliminary Diagnosis *</label>
+            <label htmlFor="diag">Technician Preliminary Diagnosis <RequiredStar value={preliminaryDiagnosis} /></label>
             <input
               id="diag"
               type="text"
@@ -162,7 +163,7 @@ export default function StartWork() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="notes">Initial Inspection Findings & Physical Observations *</label>
+            <label htmlFor="notes">Initial Inspection Findings & Physical Observations <RequiredStar value={notes} /></label>
             <textarea
               id="notes"
               rows={4}

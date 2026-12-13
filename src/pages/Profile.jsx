@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import ThemeToggle from '../components/common/ThemeToggle';
+import RequiredStar from '../components/common/RequiredStar';
 
 export default function Profile() {
   const { user, updateProfile, logout } = useAuth();
@@ -436,7 +437,7 @@ export default function Profile() {
                   </div>
                 )}
                 <div className="form-group">
-                  <label htmlFor="old-pw">Current Password *</label>
+                  <label htmlFor="old-pw">Current Password <RequiredStar value={currentPassword} /></label>
                   <input
                     id="old-pw"
                     type="password"
@@ -446,7 +447,7 @@ export default function Profile() {
                   />
                 </div>
                 <div className="form-group">
-                  <label htmlFor="new-pw">New Password (Min 6 characters) *</label>
+                  <label htmlFor="new-pw">New Password (Min 6 characters) <RequiredStar value={newPassword} /></label>
                   <input
                     id="new-pw"
                     type="password"
@@ -456,7 +457,7 @@ export default function Profile() {
                   />
                 </div>
                 <div className="form-group">
-                  <label htmlFor="conf-pw">Confirm New Password *</label>
+                  <label htmlFor="conf-pw">Confirm New Password <RequiredStar value={confirmPassword} /></label>
                   <input
                     id="conf-pw"
                     type="password"
