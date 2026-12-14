@@ -20,6 +20,36 @@ const TOKEN_KEY = 'bee_tech_token';
 const REFRESH_TOKEN_KEY = 'bee_tech_refresh_token';
 const USER_KEY = 'bee_tech_user';
 
+function deriveCreatedMessage(url, payload) {
+  const rawMsg =
+    payload?.message ||
+    payload?.data?.message ||
+    payload?.data?.title ||
+    '';
+  if (rawMsg && typeof rawMsg === 'string' && rawMsg.trim() && rawMsg.trim().toLowerCase() !== 'success') {
+    return rawMsg.trim();
+  }
+  const cleanPath = String(url || '').split('?')[0].toLowerCase();
+  if (cleanPath.includes('/notes')) return 'Job note added successfully.';
+  if (cleanPath.includes('/attachments')) return 'Attachment added successfully.';
+  if (cleanPath.includes('/feedback')) return 'Feedback submitted successfully.';
+  if (cleanPath.includes('/work-orders') || cleanPath.includes('/assignments')) return 'Assignment created successfully.';
+  if (cleanPath.includes('/service-requests') || cleanPath.includes('/maintenance')) return 'Service request created successfully.';
+  if (cleanPath.includes('/upload')) return 'File uploaded successfully.';
+  return 'Created successfully (201).';
+}
+
+export function emitCreated201Toast(response, payload, url) {
+  if (typeof window === 'undefined') return;
+  if (response?.status !== 201 && Number(payload?.statusCode) !== 201) return;
+  const message = deriveCreatedMessage(url, payload);
+  window.dispatchEvent(
+    new CustomEvent('bee:created-201', {
+      detail: { message, status: response?.status || 201, url }
+    })
+  );
+}
+
 class ApiClient {
   constructor() {
     this.baseURL = REST_API_BASE ? `${REST_API_BASE}${API_PREFIX}` : API_PREFIX;
@@ -249,6 +279,7 @@ class ApiClient {
       }
 
       this.backendAvailable = true;
+      emitCreated201Toast(response, data, url);
       return data;
     } catch (error) {
       if (error.name === 'TypeError' && error.message.toLowerCase().includes('fetch')) {

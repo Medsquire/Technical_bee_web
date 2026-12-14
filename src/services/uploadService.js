@@ -1,7 +1,7 @@
 // Upload Service
 // Uploads files directly to the live Web API (/api/Upload)
 
-import { WEB_API_BASE, api } from './apiClient';
+import { WEB_API_BASE, api, emitCreated201Toast } from './apiClient';
 
 export function resolveUploadUrl(rawUrl) {
   if (!rawUrl) return '';
@@ -45,6 +45,7 @@ export const uploadService = {
     if (!response.ok || payload?.success === false) {
       throw new Error(payload?.message || `File upload failed with status ${response.status}.`);
     }
+    emitCreated201Toast(response, payload, `${WEB_API_BASE}/api/Upload`);
 
     const uploadedData = payload?.data || payload;
     const rawUrl = uploadedData?.url || uploadedData?.fileUrl;

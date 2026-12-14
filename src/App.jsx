@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { ThemeProvider } from './context/ThemeContext';
 import AppRoutes from './routes/AppRoutes';
+import GlobalToastContainer from './components/GlobalToastContainer';
 import './styles/global.css';
 import './styles/layout.css';
 import './styles/components.css';
@@ -15,6 +16,7 @@ export default function App() {
         <AuthProvider>
           <NotificationProvider>
             <AppRoutes />
+            <GlobalToastContainer />
           </NotificationProvider>
         </AuthProvider>
       </ThemeProvider>

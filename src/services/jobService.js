@@ -1,7 +1,7 @@
 // Job Service
 // Integrated with live REST APIs (/api/v1/technician/jobs) and SQL Web API (/api/Maintenance)
 
-import { api, WEB_API_BASE, REST_API_BASE } from './apiClient';
+import { api, WEB_API_BASE, REST_API_BASE, emitCreated201Toast } from './apiClient';
 import { resolveUploadUrl } from './uploadService';
 import {
   parseOrderId,
@@ -58,6 +58,7 @@ async function sqlFetch(path, options = {}) {
     if (!res.ok || data?.success === false) {
       throw new Error(data?.message || data?.error || `Web API error ${res.status}`);
     }
+    emitCreated201Toast(res, data, url);
     return data?.data ?? data;
   })();
 

@@ -2,7 +2,7 @@
 // Dedicated supervisor messaging endpoint is not yet available in REST APIs.
 // When a jobId is provided, assistance requests can be logged to /api/v1/technician/jobs/:jobId/notes.
 
-import { api, WEB_API_BASE } from './apiClient';
+import { api, WEB_API_BASE, emitCreated201Toast } from './apiClient';
 import { isSqlMaintenanceId } from './jobService';
 
 const SUPERVISOR_TAG_PREFIX = '[Supervisor Assistance Request';
@@ -100,6 +100,7 @@ export const supervisorMessageService = {
       if (!res.ok || payload?.success === false) {
         throw new Error(payload?.message || 'Failed to log supervisor assistance request.');
       }
+      emitCreated201Toast(res, payload, `${WEB_API_BASE}/api/Maintenance/${encodeURIComponent(jobId)}/feedback`);
       const fb = payload?.data || { id: `fb-${Date.now()}`, timestamp: new Date().toISOString(), adminName: currentUser?.name || 'Technician', message: text };
       return parseNoteToThread({ noteId: fb.id, text: fb.message || text, createdAt: fb.timestamp, createdBy: fb.adminName }, { publicId: jobId });
     }
