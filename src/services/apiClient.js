@@ -50,6 +50,17 @@ export function emitCreated201Toast(response, payload, url) {
   );
 }
 
+function extractErrorMessage(payload, fallback) {
+  if (!payload) return fallback;
+  if (typeof payload === 'string') return payload;
+  if (typeof payload.message === 'string' && payload.message.trim()) return payload.message;
+  if (typeof payload.error?.message === 'string' && payload.error.message.trim()) return payload.error.message;
+  if (typeof payload.error === 'string' && payload.error.trim()) return payload.error;
+  if (typeof payload.title === 'string' && payload.title.trim()) return payload.title;
+  if (typeof payload.detail === 'string' && payload.detail.trim()) return payload.detail;
+  return fallback;
+}
+
 class ApiClient {
   constructor() {
     this.baseURL = REST_API_BASE ? `${REST_API_BASE}${API_PREFIX}` : API_PREFIX;
@@ -189,8 +200,13 @@ class ApiClient {
   }
 
   async request(endpoint, options = {}, _retry = false) {
-    const url = endpoint.startsWith('http') ? endpoint : `${this.baseURL}${endpoint}`;
-    const lowerEndpoint = endpoint.toLowerCase();
+    const cleanEndpoint = String(endpoint || '');
+    const isExternalOrProxyUrl =
+      /^https?:\/\//i.test(cleanEndpoint) ||
+      cleanEndpoint.startsWith('/web-api') ||
+      Boolean(WEB_API_BASE && cleanEndpoint.startsWith(WEB_API_BASE));
+    const url = isExternalOrProxyUrl ? cleanEndpoint : `${this.baseURL}${cleanEndpoint}`;
+    const lowerEndpoint = cleanEndpoint.toLowerCase();
     const isAuthPublicEndpoint =
       lowerEndpoint.includes('/auth/login') ||
       lowerEndpoint.includes('/auth/otp-login') ||
@@ -256,10 +272,10 @@ class ApiClient {
         if (!isAuthPublicEndpoint) {
           this.clearSession();
           window.dispatchEvent(new CustomEvent('bee:auth-expired'));
-          throw new Error(errData.message || 'Session expired or unauthorized. Please sign in again.');
+          throw new Error(extractErrorMessage(errData, 'Session expired or unauthorized. Please sign in again.'));
         }
 
-        throw new Error(errData.message || 'Invalid email or password.');
+        throw new Error(extractErrorMessage(errData, 'Invalid email or password.'));
       }
 
       const rawText = await response.text();
@@ -271,11 +287,11 @@ class ApiClient {
       }
 
       if (response.status === 403) {
-        throw new Error(data.message || 'Access denied. Technician or Agency permissions required.');
+        throw new Error(extractErrorMessage(data, 'Access denied. Technician or Agency permissions required.'));
       }
 
       if (!response.ok) {
-        throw new Error(data.message || data.error || `Request failed with status ${response.status}`);
+        throw new Error(extractErrorMessage(data, `Request failed with status ${response.status}`));
       }
 
       this.backendAvailable = true;
